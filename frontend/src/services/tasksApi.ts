@@ -1,6 +1,24 @@
 import type { BackendTask, BackendTaskStatus, CreateTaskPayload, Task, TaskStatus } from "../types/tasks";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
+function getApiBaseUrl() {
+  const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+
+  if (configuredBaseUrl) {
+    return configuredBaseUrl.replace(/\/+$/, "");
+  }
+
+  // In development we can rely on the Vite proxy, so the frontend does not need
+  // to hardcode the backend host directly in component code.
+  if (import.meta.env.DEV) {
+    return "/api";
+  }
+
+  // This fallback still works when production deploys the frontend and backend
+  // under the same origin with a reverse proxy for /api.
+  return "/api";
+}
+
+const API_BASE_URL = getApiBaseUrl();
 
 function mapStatus(status: BackendTaskStatus): TaskStatus {
   if (status === "done") {

@@ -82,8 +82,8 @@ File: `frontend/vite.config.ts`
 Fungsi:
 - konfigurasi Vite
 - memakai plugin React
-- mengatur proxy dev server:
-  - `/api` -> `http://localhost:3000`
+- mengatur proxy dev server
+- sekarang proxy target dibaca dari env `DEV_PROXY_TARGET`
 
 Kenapa penting dalam integrasi:
 - frontend bisa memanggil `/api/tasks` tanpa menulis host backend berulang-ulang
@@ -91,7 +91,7 @@ Kenapa penting dalam integrasi:
 
 Contoh:
 - React fetch ke `/api/tasks`
-- Vite meneruskan ke `http://localhost:3000/api/tasks`
+- Vite meneruskan ke target backend dari `DEV_PROXY_TARGET`
 
 
 File: `frontend/src/types/tasks.ts`
@@ -125,8 +125,11 @@ Fungsi:
 Isi penting:
 
 1. `API_BASE_URL`
-- default ke `/api`
-- kalau nanti ingin ganti endpoint, bisa pakai env `VITE_API_BASE_URL`
+- dibentuk lewat function `getApiBaseUrl()`
+- prioritasnya:
+  - pakai `VITE_API_BASE_URL` jika ada
+  - kalau mode development dan env belum diisi, fallback ke `/api`
+  - fallback `/api` juga masih aman jika production memakai reverse proxy
 
 2. `mapStatus(status)`
 - mengubah status backend:
@@ -163,6 +166,22 @@ Isi penting:
 
 Kenapa penting:
 - file ini membuat komponen UI tidak perlu tahu detail fetch, error parsing, atau perubahan nama field
+- React component juga tidak perlu hardcode host backend
+
+
+File: `frontend/.env.example`
+Fungsi:
+- contoh konfigurasi env untuk frontend
+
+Isi:
+- `VITE_API_BASE_URL`
+  - dipakai frontend browser
+- `DEV_PROXY_TARGET`
+  - dipakai Vite saat development untuk menentukan backend proxy
+
+Kenapa penting:
+- memisahkan config development dan production
+- mempermudah pindah endpoint tanpa mengubah source code
 
 
 File: `frontend/src/App.tsx`
@@ -571,21 +590,21 @@ Langkah detail saat halaman pertama dibuka:
 4. `loadTasks()` memanggil `fetchTasks()`.
 5. `fetchTasks()` menjalankan:
    `fetch("/api/tasks")`
-6. Vite proxy di `vite.config.ts` meneruskan request ke:
-   `http://localhost:3000/api/tasks`
-7. Express menerima request itu di `app.js`.
-8. Express meneruskan ke `taskRoutes.js`.
-9. Route GET `/` memanggil `getAllTasks`.
-10. `getAllTasks` query data dari PostgreSQL.
-11. Hasil query diproses:
+6. Jika `VITE_API_BASE_URL` belum diisi dan mode development aktif, frontend memakai fallback `/api`
+7. Vite proxy di `vite.config.ts` meneruskan request ke backend dari `DEV_PROXY_TARGET`
+8. Express menerima request itu di `app.js`.
+9. Express meneruskan ke `taskRoutes.js`.
+10. Route GET `/` memanggil `getAllTasks`.
+11. `getAllTasks` query data dari PostgreSQL.
+12. Hasil query diproses:
     - join user
     - hitung priority
     - sort by priority
-12. Backend mengirim JSON ke frontend.
-13. `parseResponse()` mengecek apakah response sukses.
-14. `normalizeTask()` mengubah format backend ke format UI.
-15. `App.tsx` menyimpan hasil ke state `tasks`.
-16. `TaskList` dan `Dashboard` otomatis re-render dengan data terbaru.
+13. Backend mengirim JSON ke frontend.
+14. `parseResponse()` mengecek apakah response sukses.
+15. `normalizeTask()` mengubah format backend ke format UI.
+16. `App.tsx` menyimpan hasil ke state `tasks`.
+17. `TaskList` dan `Dashboard` otomatis re-render dengan data terbaru.
 
 
 ========================================
@@ -654,6 +673,15 @@ Frontend sekarang tidak lagi memakai dummy task.
 Frontend mengambil data task asli dari backend Express.
 Backend membaca data dari PostgreSQL.
 Tambah task dari modal juga sudah terhubung ke endpoint POST backend.
+Konfigurasi endpoint frontend juga sekarang lebih standar:
+
+- development:
+  - cukup pakai `/api`
+  - Vite proxy meneruskan ke `DEV_PROXY_TARGET`
+- production:
+  - gunakan `VITE_API_BASE_URL`
+  - tidak perlu hardcode URL backend di komponen React
+
 Jadi alurnya sudah full stack:
 
 React UI
@@ -664,4 +692,3 @@ React UI
 -> response JSON
 -> state React update
 -> UI re-render
-
