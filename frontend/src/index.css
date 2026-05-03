@@ -1,0 +1,35 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    background:
+      radial-gradient(circle at top, rgba(34, 211, 238, 0.16), transparent 28%),
+      linear-gradient(180deg, #020617 0%, #0f172a 48%, #111827 100%);
+  }
+
+  * {
+    @apply border-slate-800;
+  }
+
+  body {
+    @apply min-h-screen bg-slate-950 text-slate-100 antialiased;
+  }
+
+  #root {
+    @apply min-h-screen;
+  }
+
+  button {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950;
+  }
+
+  ::selection {
+    @apply bg-cyan-300 text-slate-950;
+  }
+}

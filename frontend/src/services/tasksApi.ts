@@ -1,0 +1,79 @@
+import type { BackendTask, BackendTaskStatus, CreateTaskPayload, Task, TaskStatus } from "../types/tasks";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
+function mapStatus(status: BackendTaskStatus): TaskStatus {
+  if (status === "done") {
+    return "Completed";
+  }
+
+  if (status === "in_progress") {
+    return "In Progress";
+  }
+
+  return "Pending";
+}
+
+function formatDeadline(deadline: string) {
+  const date = new Date(deadline);
+
+  return new Intl.DateTimeFormat("en-US", {
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function normalizeTask(task: BackendTask): Task {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    deadline: formatDeadline(task.deadline),
+    deadlineValue: task.deadline,
+    priority: task.priority_label,
+    priorityScore: task.priority_score,
+    status: mapStatus(task.status),
+    difficulty: Number(task.difficulty),
+    duration: Number(task.duration),
+    assignedUserName: task.assigned_user_name,
+  };
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    let errorMessage = "Request failed";
+
+    try {
+      const errorData = (await response.json()) as { message?: string };
+      errorMessage = errorData.message ?? errorMessage;
+    } catch {
+      errorMessage = response.statusText || errorMessage;
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  return (await response.json()) as T;
+}
+
+export async function fetchTasks() {
+  const data = await parseResponse<BackendTask[]>(await fetch(`${API_BASE_URL}/tasks`));
+  return data.map(normalizeTask);
+}
+
+export async function createTask(payload: CreateTaskPayload) {
+  const data = await parseResponse<{ data: BackendTask }>(
+    await fetch(`${API_BASE_URL}/tasks`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+
+  return normalizeTask(data.data);
+}
