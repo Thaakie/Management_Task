@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./components/Dashboard";
+import { GroupFormModal } from "./components/GroupFormModal";
+import { GroupManagement } from "./components/GroupManagement";
 import { TaskFormModal } from "./components/TaskFormModal";
 import { TaskList } from "./components/TaskList";
-import { createTask, fetchTasks } from "./services/tasksApi";
+import { createGroup, deleteGroup, fetchGroups, updateGroup } from "./services/groupsApi";
+import { createTask, fetchTasks, updateTask } from "./services/tasksApi";
+import { fetchUsers, updateUser } from "./services/usersApi";
+import type { Group, GroupPayload } from "./types/groups";
 import type { CreateTaskPayload, Task } from "./types/tasks";
+import type { User } from "./types/users";
 
-type Page = "tasks" | "dashboard";
+type Page = "tasks" | "dashboard" | "groups";
+type TaskModalMode = "create" | "edit";
+type GroupModalMode = "create" | "edit";
 
 const pageCopy: Record<Page, { eyebrow: string; title: string; description: string }> = {
   tasks: {
@@ -20,48 +28,186 @@ const pageCopy: Record<Page, { eyebrow: string; title: string; description: stri
     description:
       "Use charts to quickly understand completed work, task status, and weekly productivity trends.",
   },
+  groups: {
+    eyebrow: "Group Workspace",
+    title: "Manage study and project groups",
+    description:
+      "Create and organize academic groups so collaboration details are stored alongside your task system.",
+  },
 };
 
 function App() {
   const [activePage, setActivePage] = useState<Page>("tasks");
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [error, setError] = useState("");
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [taskError, setTaskError] = useState("");
+  const [groupError, setGroupError] = useState("");
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+  const [isTasksLoading, setIsTasksLoading] = useState(true);
+  const [isGroupsLoading, setIsGroupsLoading] = useState(true);
+  const [isTaskSubmitting, setIsTaskSubmitting] = useState(false);
+  const [isGroupSubmitting, setIsGroupSubmitting] = useState(false);
+  const [isUserAssignmentSubmitting, setIsUserAssignmentSubmitting] = useState(false);
+  const [taskModalMode, setTaskModalMode] = useState<TaskModalMode>("create");
+  const [groupModalMode, setGroupModalMode] = useState<GroupModalMode>("create");
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
   const copy = pageCopy[activePage];
 
   async function loadTasks() {
     try {
-      setError("");
+      setTaskError("");
       const nextTasks = await fetchTasks();
       setTasks(nextTasks);
     } catch (loadError) {
-      setError(
+      setTaskError(
         loadError instanceof Error
           ? `${loadError.message}. Make sure the backend server and database are running.`
           : "Could not load tasks from the backend.",
       );
     } finally {
-      setIsLoading(false);
+      setIsTasksLoading(false);
+    }
+  }
+
+  async function loadGroups() {
+    try {
+      setGroupError("");
+      const [nextGroups, nextUsers] = await Promise.all([fetchGroups(), fetchUsers()]);
+      setGroups(nextGroups);
+      setUsers(nextUsers);
+    } catch (loadError) {
+      setGroupError(
+        loadError instanceof Error
+          ? `${loadError.message}. Make sure the group API and database are running.`
+          : "Could not load groups from the backend.",
+      );
+    } finally {
+      setIsGroupsLoading(false);
     }
   }
 
   useEffect(() => {
     void loadTasks();
+    void loadGroups();
   }, []);
 
-  async function handleCreateTask(payload: CreateTaskPayload) {
-    setIsSubmitting(true);
+  async function refreshTasks() {
+    const refreshedTasks = await fetchTasks();
+    setTasks(refreshedTasks);
+  }
+
+  async function refreshGroups() {
+    const [refreshedGroups, refreshedUsers] = await Promise.all([fetchGroups(), fetchUsers()]);
+    setGroups(refreshedGroups);
+    setUsers(refreshedUsers);
+  }
+
+  async function handleSubmitTask(payload: CreateTaskPayload) {
+    setIsTaskSubmitting(true);
 
     try {
-      await createTask(payload);
-      const refreshedTasks = await fetchTasks();
-      setTasks(refreshedTasks);
-      setError("");
+      if (taskModalMode === "edit" && selectedTask) {
+        await updateTask(selectedTask.id, payload);
+      } else {
+        await createTask(payload);
+      }
+
+      await refreshTasks();
+      setTaskError("");
+      setSelectedTask(null);
     } finally {
-      setIsSubmitting(false);
+      setIsTaskSubmitting(false);
     }
+  }
+
+  async function handleSubmitGroup(payload: GroupPayload) {
+    setIsGroupSubmitting(true);
+
+    try {
+      if (groupModalMode === "edit" && selectedGroup) {
+        await updateGroup(selectedGroup.id, payload);
+      } else {
+        await createGroup(payload);
+      }
+
+      await refreshGroups();
+      setGroupError("");
+      setSelectedGroup(null);
+    } finally {
+      setIsGroupSubmitting(false);
+    }
+  }
+
+  async function handleDeleteGroup(group: Group) {
+    const shouldDelete = window.confirm(`Delete group "${group.name}"?`);
+
+    if (!shouldDelete) {
+      return;
+    }
+
+    await deleteGroup(group.id);
+    await refreshGroups();
+  }
+
+  async function handleAssignUserToGroup(user: User, group: Group) {
+    setIsUserAssignmentSubmitting(true);
+
+    try {
+      await updateUser(user.id, {
+        name: user.name,
+        email: user.email,
+        group_id: group.id,
+      });
+
+      await refreshGroups();
+      setGroupError("");
+    } finally {
+      setIsUserAssignmentSubmitting(false);
+    }
+  }
+
+  async function handleRemoveUserFromGroup(user: User) {
+    setIsUserAssignmentSubmitting(true);
+
+    try {
+      await updateUser(user.id, {
+        name: user.name,
+        email: user.email,
+        group_id: null,
+      });
+
+      await refreshGroups();
+      setGroupError("");
+    } finally {
+      setIsUserAssignmentSubmitting(false);
+    }
+  }
+
+  function openCreateTaskModal() {
+    setTaskModalMode("create");
+    setSelectedTask(null);
+    setIsTaskModalOpen(true);
+  }
+
+  function openEditTaskModal(task: Task) {
+    setTaskModalMode("edit");
+    setSelectedTask(task);
+    setIsTaskModalOpen(true);
+  }
+
+  function openCreateGroupModal() {
+    setGroupModalMode("create");
+    setSelectedGroup(null);
+    setIsGroupModalOpen(true);
+  }
+
+  function openEditGroupModal(group: Group) {
+    setGroupModalMode("edit");
+    setSelectedGroup(group);
+    setIsGroupModalOpen(true);
   }
 
   return (
@@ -84,7 +230,7 @@ function App() {
               </div>
 
               <div className="flex flex-wrap gap-3">
-                {(["tasks", "dashboard"] as Page[]).map((page) => {
+                {(["tasks", "dashboard", "groups"] as Page[]).map((page) => {
                   const isActive = activePage === page;
 
                   return (
@@ -98,7 +244,7 @@ function App() {
                           : "border border-white/15 bg-white/5 text-slate-200 hover:border-cyan-300/40 hover:bg-white/10"
                       }`}
                     >
-                      {page === "tasks" ? "Task List" : "Dashboard"}
+                      {page === "tasks" ? "Task List" : page === "dashboard" ? "Dashboard" : "Groups"}
                     </button>
                   );
                 })}
@@ -106,27 +252,55 @@ function App() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-              <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
-                <p className="text-sm text-slate-400">Total tasks</p>
-                <p className="mt-3 text-3xl font-bold text-white">{tasks.length}</p>
-                <p className="mt-2 text-sm text-slate-300">Assignments, quizzes, presentations, and team tasks</p>
-              </div>
+              {activePage === "groups" ? (
+                <>
+                  <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
+                    <p className="text-sm text-slate-400">Total groups</p>
+                    <p className="mt-3 text-3xl font-bold text-white">{groups.length}</p>
+                    <p className="mt-2 text-sm text-slate-300">Project teams and study groups in the backend</p>
+                  </div>
 
-              <div className="rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-5">
-                <p className="text-sm text-emerald-100">Completed</p>
-                <p className="mt-3 text-3xl font-bold text-white">
-                  {tasks.filter((task) => task.status === "Completed").length}
-                </p>
-                <p className="mt-2 text-sm text-emerald-50/80">Great momentum this week</p>
-              </div>
+                  <div className="rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-5">
+                    <p className="text-sm text-emerald-100">Documented</p>
+                    <p className="mt-3 text-3xl font-bold text-white">
+                      {groups.filter((group) => group.description?.trim()).length}
+                    </p>
+                    <p className="mt-2 text-sm text-emerald-50/80">Groups that already have descriptions</p>
+                  </div>
 
-              <div className="rounded-3xl border border-amber-400/20 bg-amber-400/10 p-5">
-                <p className="text-sm text-amber-100">High priority</p>
-                <p className="mt-3 text-3xl font-bold text-white">
-                  {tasks.filter((task) => task.priority === "High").length}
-                </p>
-                <p className="mt-2 text-sm text-amber-50/80">Needs attention first</p>
-              </div>
+                  <div className="rounded-3xl border border-amber-400/20 bg-amber-400/10 p-5">
+                    <p className="text-sm text-amber-100">Need details</p>
+                    <p className="mt-3 text-3xl font-bold text-white">
+                      {groups.filter((group) => !group.description?.trim()).length}
+                    </p>
+                    <p className="mt-2 text-sm text-amber-50/80">Groups that can be documented further</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
+                    <p className="text-sm text-slate-400">Total tasks</p>
+                    <p className="mt-3 text-3xl font-bold text-white">{tasks.length}</p>
+                    <p className="mt-2 text-sm text-slate-300">Assignments, quizzes, presentations, and team tasks</p>
+                  </div>
+
+                  <div className="rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-5">
+                    <p className="text-sm text-emerald-100">Completed</p>
+                    <p className="mt-3 text-3xl font-bold text-white">
+                      {tasks.filter((task) => task.status === "Completed").length}
+                    </p>
+                    <p className="mt-2 text-sm text-emerald-50/80">Great momentum this week</p>
+                  </div>
+
+                  <div className="rounded-3xl border border-amber-400/20 bg-amber-400/10 p-5">
+                    <p className="text-sm text-amber-100">High priority</p>
+                    <p className="mt-3 text-3xl font-bold text-white">
+                      {tasks.filter((task) => task.priority === "High").length}
+                    </p>
+                    <p className="mt-2 text-sm text-amber-50/80">Needs attention first</p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -135,21 +309,52 @@ function App() {
           {activePage === "tasks" ? (
             <TaskList
               tasks={tasks}
-              error={error}
-              isLoading={isLoading}
-              onOpenCreateTask={() => setIsCreateModalOpen(true)}
+              error={taskError}
+              isLoading={isTasksLoading}
+              onOpenCreateTask={openCreateTaskModal}
+              onEditTask={openEditTaskModal}
             />
+          ) : activePage === "dashboard" ? (
+            <Dashboard tasks={tasks} error={taskError} isLoading={isTasksLoading} />
           ) : (
-            <Dashboard tasks={tasks} error={error} isLoading={isLoading} />
+            <GroupManagement
+              groups={groups}
+              users={users}
+              error={groupError}
+              isLoading={isGroupsLoading}
+              isAssigningUsers={isUserAssignmentSubmitting}
+              onOpenCreateGroup={openCreateGroupModal}
+              onEditGroup={openEditGroupModal}
+              onDeleteGroup={handleDeleteGroup}
+              onAssignUserToGroup={handleAssignUserToGroup}
+              onRemoveUserFromGroup={handleRemoveUserFromGroup}
+            />
           )}
         </main>
       </div>
 
       <TaskFormModal
-        isOpen={isCreateModalOpen}
-        isSubmitting={isSubmitting}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreateTask}
+        isOpen={isTaskModalOpen}
+        isSubmitting={isTaskSubmitting}
+        mode={taskModalMode}
+        initialTask={selectedTask}
+        onClose={() => {
+          setIsTaskModalOpen(false);
+          setSelectedTask(null);
+        }}
+        onSubmit={handleSubmitTask}
+      />
+
+      <GroupFormModal
+        isOpen={isGroupModalOpen}
+        isSubmitting={isGroupSubmitting}
+        mode={groupModalMode}
+        initialGroup={selectedGroup}
+        onClose={() => {
+          setIsGroupModalOpen(false);
+          setSelectedGroup(null);
+        }}
+        onSubmit={handleSubmitGroup}
       />
     </div>
   );

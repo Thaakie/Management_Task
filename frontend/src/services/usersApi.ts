@@ -1,0 +1,59 @@
+import type { BackendUser, User, UserPayload } from "../types/users";
+
+function getApiBaseUrl() {
+  const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+
+  if (configuredBaseUrl) {
+    return configuredBaseUrl.replace(/\/+$/, "");
+  }
+
+  return "/api";
+}
+
+const API_BASE_URL = getApiBaseUrl();
+
+function normalizeUser(user: BackendUser): User {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    groupId: user.group_id,
+    groupName: user.group_name,
+  };
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    let errorMessage = "Request failed";
+
+    try {
+      const errorData = (await response.json()) as { message?: string };
+      errorMessage = errorData.message ?? errorMessage;
+    } catch {
+      errorMessage = response.statusText || errorMessage;
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  return (await response.json()) as T;
+}
+
+export async function fetchUsers() {
+  const data = await parseResponse<BackendUser[]>(await fetch(`${API_BASE_URL}/users`));
+  return data.map(normalizeUser);
+}
+
+export async function updateUser(userId: number, payload: UserPayload) {
+  const data = await parseResponse<{ data: BackendUser }>(
+    await fetch(`${API_BASE_URL}/users/${userId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+
+  return normalizeUser(data.data);
+}

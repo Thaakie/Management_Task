@@ -4,10 +4,14 @@ Project ini dibagi menjadi 2 bagian utama:
 1. frontend React + Vite + Tailwind + Chart.js
 2. backend Express + PostgreSQL
 
-Tujuan integrasi:
+Tujuan integrasi yang sekarang sudah ada:
 - frontend mengambil data task dari backend
 - frontend menampilkan task ke halaman Task List dan Dashboard
-- frontend mengirim task baru ke backend lewat form
+- frontend bisa membuat task baru
+- frontend bisa mengedit task
+- frontend bisa mengelola group
+- frontend bisa menampilkan anggota group dari data user
+- frontend bisa assign dan remove user ke/dari group
 - backend membaca dan menulis data ke database PostgreSQL
 
 
@@ -20,29 +24,47 @@ Saat aplikasi dijalankan, alurnya seperti ini:
 1. Browser membuka frontend Vite.
 2. File `src/main.tsx` merender komponen `App`.
 3. `App.tsx` menjalankan `loadTasks()` saat pertama kali dibuka.
-4. `loadTasks()` memanggil `fetchTasks()` dari `src/services/tasksApi.ts`.
-5. `fetchTasks()` melakukan request ke `/api/tasks`.
-6. Karena di `vite.config.ts` ada proxy, request `/api/tasks` diteruskan ke `http://localhost:3000/api/tasks`.
-7. Backend Express menerima request itu di `backend/src/app.js`.
-8. Route `/api/tasks` diarahkan ke `backend/src/routes/taskRoutes.js`.
-9. Route GET `/` memanggil `getAllTasks` di `backend/src/controllers/tasksController.js`.
-10. Controller mengambil data dari PostgreSQL lewat `pool.query(...)`.
-11. Hasil query diberi prioritas lewat `attachPriority()`.
-12. Data JSON dikirim balik ke frontend.
-13. Frontend menormalisasi bentuk data backend ke bentuk data UI lewat `normalizeTask()`.
-14. State `tasks` di `App.tsx` diisi.
-15. Data `tasks` dikirim sebagai props ke `TaskList` dan `Dashboard`.
+4. `App.tsx` juga menjalankan `loadGroups()` saat pertama kali dibuka.
+5. `loadTasks()` memanggil `fetchTasks()` dari `src/services/tasksApi.ts`.
+6. `loadGroups()` memanggil `fetchGroups()` dari `src/services/groupsApi.ts`.
+7. `loadGroups()` juga memanggil `fetchUsers()` dari `src/services/usersApi.ts`.
+8. Frontend melakukan request ke:
+   - `/api/tasks`
+   - `/api/groups`
+   - `/api/users`
+9. Karena di `vite.config.ts` ada proxy, request `/api/...` diteruskan ke backend.
+10. Backend Express menerima request itu di `backend/src/app.js`.
+11. Route yang sesuai memanggil controller:
+   - task controller
+   - group controller
+   - user controller
+12. Controller mengambil data dari PostgreSQL lewat `pool.query(...)`.
+13. Data JSON dikirim balik ke frontend.
+14. Frontend menormalisasi bentuk data backend ke bentuk data UI.
+15. State React diisi.
+16. Data dikirim sebagai props ke komponen UI seperti:
+   - `TaskList`
+   - `Dashboard`
+   - `GroupManagement`
 
-Untuk create task:
+Untuk task:
+- modal task dipakai untuk create dan edit
+- setelah submit sukses, frontend fetch ulang task
 
-1. User klik tombol `+ Add Task`.
-2. `TaskFormModal` dibuka.
-3. Saat form disubmit, `TaskFormModal` memanggil `onSubmit`.
-4. `onSubmit` di-handle oleh `handleCreateTask()` di `App.tsx`.
-5. `handleCreateTask()` memanggil `createTask()` di `tasksApi.ts`.
-6. `createTask()` melakukan POST ke `/api/tasks`.
-7. Backend menerima data, validasi input, lalu INSERT ke tabel `tasks`.
-8. Setelah berhasil, frontend fetch ulang data task agar tampilan langsung update.
+Untuk group:
+- modal group dipakai untuk create dan edit
+- delete group dilakukan langsung dari card group
+- setelah aksi sukses, frontend fetch ulang group dan user
+
+Untuk anggota group:
+- frontend mengambil semua user
+- frontend mencocokkan `user.groupId` dengan `group.id`
+- hasilnya ditampilkan sebagai member list di card group
+
+Untuk assign user ke group:
+- frontend mengirim update ke endpoint user
+- field `group_id` diubah sesuai group tujuan
+- setelah sukses, daftar group dan user di-refresh
 
 
 ========================================
@@ -52,30 +74,21 @@ Untuk create task:
 File: `frontend/src/main.tsx`
 Fungsi:
 - entry point React
-- merender komponen utama `App` ke elemen HTML dengan id `root`
+- merender komponen utama `App` ke elemen HTML `root`
 - mengimpor `index.css`
-
-Kenapa penting:
-- tanpa file ini, React tidak mulai berjalan
-- semua UI frontend berawal dari sini
 
 
 File: `frontend/src/index.css`
 Fungsi:
-- tempat import Tailwind:
+- mengaktifkan Tailwind:
   - `@tailwind base`
   - `@tailwind components`
   - `@tailwind utilities`
-- berisi style global seperti:
+- memberi global style:
   - font
-  - background gradient
+  - background
   - warna body
-  - focus ring button
-  - style selection text
-
-Kenapa penting:
-- ini yang membuat utility Tailwind benar-benar aktif di aplikasi
-- kalau file ini tidak di-import di `main.tsx`, class Tailwind tidak akan terlihat efeknya
+  - focus style
 
 
 File: `frontend/vite.config.ts`
@@ -83,105 +96,126 @@ Fungsi:
 - konfigurasi Vite
 - memakai plugin React
 - mengatur proxy dev server
-- sekarang proxy target dibaca dari env `DEV_PROXY_TARGET`
+- membaca target proxy dari env `DEV_PROXY_TARGET`
 
-Kenapa penting dalam integrasi:
-- frontend bisa memanggil `/api/tasks` tanpa menulis host backend berulang-ulang
-- mengurangi masalah CORS saat development
-
-Contoh:
-- React fetch ke `/api/tasks`
-- Vite meneruskan ke target backend dari `DEV_PROXY_TARGET`
+Kenapa penting:
+- frontend bisa memanggil `/api/...` tanpa hardcode host backend di komponen
 
 
 File: `frontend/src/types/tasks.ts`
 Fungsi:
-- mendefinisikan tipe data TypeScript untuk task
+- mendefinisikan tipe data task
 
-Tipe utama:
-- `TaskPriority`
-  - "High" | "Medium" | "Low"
-- `TaskStatus`
-  - "Pending" | "In Progress" | "Completed"
+Isi utama:
 - `Task`
-  - bentuk data yang dipakai UI frontend
-- `BackendTaskStatus`
-  - "pending" | "in_progress" | "done"
 - `BackendTask`
-  - bentuk data mentah dari backend
+- `TaskStatus`
+- `TaskPriority`
 - `CreateTaskPayload`
-  - bentuk data untuk request POST task baru
+- `UpdateTaskPayload`
 
-Kenapa penting:
-- memisahkan format data backend dan format data frontend
-- backend pakai `snake_case` dan status lowercase
-- frontend pakai format yang lebih nyaman untuk UI
+
+File: `frontend/src/types/groups.ts`
+Fungsi:
+- mendefinisikan tipe data group
+
+Isi utama:
+- `Group`
+- `BackendGroup`
+- `GroupPayload`
+
+
+File: `frontend/src/types/users.ts`
+Fungsi:
+- mendefinisikan tipe data user
+
+Isi utama:
+- `User`
+- `BackendUser`
 
 
 File: `frontend/src/services/tasksApi.ts`
 Fungsi:
-- pusat komunikasi frontend dengan backend
+- pusat komunikasi frontend dengan backend untuk task
 
-Isi penting:
+Function utama:
+1. `getApiBaseUrl()`
+- menentukan base URL API
+- kalau `VITE_API_BASE_URL` ada, pakai itu
+- kalau tidak ada, fallback ke `/api`
 
-1. `API_BASE_URL`
-- dibentuk lewat function `getApiBaseUrl()`
-- prioritasnya:
-  - pakai `VITE_API_BASE_URL` jika ada
-  - kalau mode development dan env belum diisi, fallback ke `/api`
-  - fallback `/api` juga masih aman jika production memakai reverse proxy
-
-2. `mapStatus(status)`
-- mengubah status backend:
-  - `done` -> `Completed`
-  - `in_progress` -> `In Progress`
-  - `pending` -> `Pending`
-
-3. `formatDeadline(deadline)`
-- mengubah string tanggal ISO dari backend menjadi format yang lebih enak dibaca di UI
-
-4. `normalizeTask(task)`
-- mengubah object backend menjadi object frontend
-- contoh perubahan:
-  - `priority_label` -> `priority`
-  - `priority_score` -> `priorityScore`
-  - `assigned_user_name` -> `assignedUserName`
-  - `status` backend -> `status` UI
-
-5. `parseResponse(response)`
-- helper untuk menangani response fetch
-- kalau `response.ok` false, function akan melempar `Error`
-- pesan error diambil dari JSON backend jika ada
-
-6. `fetchTasks()`
+2. `fetchTasks()`
 - GET `/api/tasks`
-- hasil backend di-map pakai `normalizeTask`
-- return array task yang siap dipakai komponen React
 
-7. `createTask(payload)`
+3. `createTask(payload)`
 - POST `/api/tasks`
-- mengirim JSON ke backend
-- menerima task hasil simpan dari backend
-- lalu menormalisasi hasilnya ke format frontend
 
-Kenapa penting:
-- file ini membuat komponen UI tidak perlu tahu detail fetch, error parsing, atau perubahan nama field
-- React component juga tidak perlu hardcode host backend
+4. `updateTask(taskId, payload)`
+- PUT `/api/tasks/:id`
+
+Function tambahan:
+- `mapStatus()`
+- `formatDeadline()`
+- `normalizeTask()`
+- `parseResponse()`
+
+
+File: `frontend/src/services/groupsApi.ts`
+Fungsi:
+- pusat komunikasi frontend dengan backend untuk group
+
+Function utama:
+1. `fetchGroups()`
+- GET `/api/groups`
+
+2. `createGroup(payload)`
+- POST `/api/groups`
+
+3. `updateGroup(groupId, payload)`
+- PUT `/api/groups/:id`
+
+4. `deleteGroup(groupId)`
+- DELETE `/api/groups/:id`
+
+Function tambahan:
+- `normalizeGroup()`
+- `parseResponse()`
+
+
+File: `frontend/src/services/usersApi.ts`
+Fungsi:
+- pusat komunikasi frontend dengan backend untuk user
+
+Function utama:
+1. `fetchUsers()`
+- GET `/api/users`
+
+2. `updateUser(userId, payload)`
+- PUT `/api/users/:id`
+- dipakai untuk assign user ke group
+- dipakai juga untuk remove user dari group
+
+Function tambahan:
+- `normalizeUser()`
+- `parseResponse()`
 
 
 File: `frontend/.env.example`
 Fungsi:
-- contoh konfigurasi env untuk frontend
+- template environment variable frontend
 
 Isi:
 - `VITE_API_BASE_URL`
-  - dipakai frontend browser
 - `DEV_PROXY_TARGET`
-  - dipakai Vite saat development untuk menentukan backend proxy
 
-Kenapa penting:
-- memisahkan config development dan production
-- mempermudah pindah endpoint tanpa mengubah source code
+
+File: `frontend/.env.local`
+Fungsi:
+- file env lokal untuk development
+- tidak perlu di-commit
+
+Rekomendasi isi:
+- `DEV_PROXY_TARGET=http://localhost:3000`
 
 
 File: `frontend/src/App.tsx`
@@ -191,247 +225,205 @@ Fungsi:
 
 State penting:
 - `activePage`
-  - menentukan tab yang aktif: Task List atau Dashboard
+  - menentukan tab aktif:
+    - Task List
+    - Dashboard
+    - Groups
 - `tasks`
-  - semua task hasil fetch dari backend
-- `error`
-  - pesan error jika fetch gagal
-- `isCreateModalOpen`
-  - buka/tutup modal create task
-- `isLoading`
-  - indikator saat data sedang diambil
-- `isSubmitting`
-  - indikator saat task baru sedang dikirim
+  - semua task dari backend
+- `groups`
+  - semua group dari backend
+- `users`
+  - semua user dari backend
+- `taskError`
+  - error khusus task
+- `groupError`
+  - error khusus group/user pada halaman group
+- `isTasksLoading`
+  - loading task
+- `isGroupsLoading`
+  - loading group dan user
+- `isTaskModalOpen`
+  - buka/tutup modal task
+- `isGroupModalOpen`
+  - buka/tutup modal group
+- `isTaskSubmitting`
+  - create/edit task sedang berjalan
+- `isGroupSubmitting`
+  - create/edit group sedang berjalan
+- `selectedTask`
+  - task yang sedang diedit
+- `selectedGroup`
+  - group yang sedang diedit
+- `taskModalMode`
+  - `create` atau `edit`
+- `groupModalMode`
+  - `create` atau `edit`
 
 Function penting:
-
 1. `loadTasks()`
-- memanggil `fetchTasks()`
-- jika sukses:
-  - `setTasks(nextTasks)`
-- jika gagal:
-  - `setError(...)`
-- akhirnya:
-  - `setIsLoading(false)`
+- fetch semua task dari backend
 
-2. `useEffect(() => { void loadTasks(); }, [])`
-- dijalankan sekali saat `App` pertama kali mount
-- ini yang membuat frontend otomatis fetch data dari backend saat halaman dibuka
+2. `loadGroups()`
+- fetch semua group dari backend
+- fetch semua user dari backend
+- data user dipakai untuk melihat anggota tiap group
 
-3. `handleCreateTask(payload)`
-- dipanggil dari modal form
-- memanggil `createTask(payload)`
-- setelah create berhasil:
-  - frontend fetch ulang daftar task
-  - state `tasks` diperbarui
+3. `refreshTasks()`
+- fetch ulang task setelah create/edit
+
+4. `refreshGroups()`
+- fetch ulang group dan user setelah create/edit/delete group
+
+5. `handleSubmitTask(payload)`
+- kalau mode create:
+  - memanggil `createTask(payload)`
+- kalau mode edit:
+  - memanggil `updateTask(taskId, payload)`
+
+6. `handleSubmitGroup(payload)`
+- kalau mode create:
+  - memanggil `createGroup(payload)`
+- kalau mode edit:
+  - memanggil `updateGroup(groupId, payload)`
+
+7. `handleDeleteGroup(group)`
+- menghapus group lewat backend
+
+8. `handleAssignUserToGroup(user, group)`
+- memanggil `updateUser(user.id, { ... group_id: group.id })`
+- setelah berhasil, frontend refresh data group dan user
+
+9. `handleRemoveUserFromGroup(user)`
+- memanggil `updateUser(user.id, { ... group_id: null })`
+- setelah berhasil, frontend refresh data group dan user
+
+10. fungsi open modal
+- `openCreateTaskModal()`
+- `openEditTaskModal(task)`
+- `openCreateGroupModal()`
+- `openEditGroupModal(group)`
 
 Render penting:
-- `TaskList` menerima:
-  - `tasks`
-  - `error`
-  - `isLoading`
-  - `onOpenCreateTask`
-- `Dashboard` menerima:
-  - `tasks`
-  - `error`
-  - `isLoading`
-- `TaskFormModal` menerima:
-  - `isOpen`
-  - `isSubmitting`
-  - `onClose`
-  - `onSubmit`
+- `TaskList`
+- `Dashboard`
+- `GroupManagement`
+- `TaskFormModal`
+- `GroupFormModal`
 
-Kenapa penting:
-- `App.tsx` adalah penghubung utama antara UI dan API
-- komponen lain dibuat lebih fokus ke tampilan
+Kesimpulan:
+- `App.tsx` sekarang adalah pusat integrasi task, group, dan member visibility dari user
 
 
 File: `frontend/src/components/TaskList.tsx`
 Fungsi:
 - menampilkan daftar task
-- menampilkan statistik singkat
-- menyediakan tombol untuk membuka modal create task
+- menampilkan statistik task
+- menyediakan aksi create dan edit task
 
 Logika penting:
+1. sorting berdasarkan:
+  - priority
+  - deadline
 
-1. `priorityRank`
-- dipakai untuk sorting custom
-- `High` prioritas lebih dulu daripada `Medium`, lalu `Low`
+2. conditional rendering:
+  - loading
+  - error
+  - empty state
+  - list task
 
-2. sorting task
-- task di-copy lalu di-sort
-- urutan:
-  - pertama berdasarkan priority
-  - kedua berdasarkan deadline terdekat
+3. tombol aksi:
+  - `+ Add Task`
+  - `Edit Task`
 
-3. conditional rendering
-- kalau loading:
-  - tampil "Loading tasks from the backend..."
-- kalau error:
-  - tampil pesan error
-- kalau kosong:
-  - tampil pesan belum ada task
-- kalau ada data:
-  - tampil card task satu per satu
 
-4. `onOpenCreateTask`
-- dipanggil saat tombol `+ Add Task` diklik
-- ini membuka modal di `App.tsx`
+File: `frontend/src/components/TaskFormModal.tsx`
+Fungsi:
+- modal untuk create dan edit task
 
-Isi task card:
-- title
-- priority badge
-- description
-- difficulty
-- duration
-- assignee
-- deadline
-- status
+Isi penting:
+- menerima `mode`
+- menerima `initialTask`
+- kalau mode edit:
+  - form diisi dari data task yang dipilih
+- status frontend dikonversi kembali ke format backend sebelum submit
+- submit memanggil handler dari `App.tsx`
 
 
 File: `frontend/src/components/Dashboard.tsx`
 Fungsi:
 - menampilkan statistik dan chart dashboard
 
-Library yang dipakai:
-- `chart.js`
-- `react-chartjs-2`
+Chart yang dipakai:
+- Doughnut chart
+- Bar chart
+- Line chart
 
-Bagian penting:
-
-1. `ChartJS.register(...)`
-- mendaftarkan elemen chart yang diperlukan
-- tanpa ini chart bisa error atau tidak muncul
-
-2. `chartOptions`
-- konfigurasi umum chart
-- mengatur warna legend, responsive, dan aspect ratio
-
-3. `getDashboardSummary(tasks)`
-- mengambil ringkasan seperti completion rate dan pending tasks
-
-4. chart data
-- `buildCompletedVsPendingData(tasks)`
-- `buildStatusData(tasks)`
-- `buildWeeklyProductivityData()`
-
-Catatan:
-- 2 chart pertama sudah memakai data backend
-- chart weekly productivity masih dummy data untuk demo visual line chart
-
-Conditional rendering:
-- kalau loading -> tampil loading state
-- kalau error -> tampil error
-- kalau data siap -> render Doughnut, Bar, dan Line chart
+Data yang dipakai:
+- summary task dari backend
+- weekly productivity masih dummy data
 
 
-File: `frontend/src/components/TaskFormModal.tsx`
+File: `frontend/src/components/GroupManagement.tsx`
 Fungsi:
-- form modal untuk membuat task baru
+- menampilkan daftar group dari backend
+- menampilkan statistik group
+- menyediakan aksi:
+  - create group
+  - edit group
+  - delete group
+- menampilkan anggota group berdasarkan data user
+- menyediakan dropdown assign user ke group
+- menyediakan tombol remove user dari group
 
-State penting:
-- `formData`
-  - data input form
-- `error`
-  - error lokal pada saat submit form
+Tambahan penting:
+- komponen menerima `users`
+- user difilter dengan kondisi `user.groupId === group.id`
+- nama dan email anggota ditampilkan di card group
+- kalau group tidak punya anggota, tampil empty state member
+- user yang belum berada di group itu akan muncul di dropdown assign
 
-Function penting:
 
-1. `handleTextChange`
-- update field string
+File: `frontend/src/components/GroupFormModal.tsx`
+Fungsi:
+- modal untuk create dan edit group
 
-2. `handleNumberChange`
-- update field angka
-
-3. `handleStatusChange`
-- update field status
-
-4. `handleSubmit`
-- mencegah reload form default
-- validasi deadline
-- mengubah nilai `datetime-local` menjadi ISO string:
-  - `new Date(formData.deadline).toISOString()`
-- memanggil `onSubmit(...)`
-- jika sukses:
-  - reset form
-  - tutup modal
-- jika gagal:
-  - tampilkan error
-
-Kenapa penting:
-- komponen ini tidak langsung fetch sendiri ke backend
-- ia menyerahkan proses submit ke `App.tsx`
-- pola ini bagus karena state API tetap dipusatkan
+Isi penting:
+- menerima `mode`
+- menerima `initialGroup`
+- kalau mode edit:
+  - form diisi dari group yang dipilih
+- submit memanggil handler dari `App.tsx`
 
 
 File: `frontend/src/components/PriorityBadge.tsx`
 Fungsi:
-- komponen kecil untuk menampilkan badge prioritas
-
-Logika:
-- memilih class Tailwind berdasarkan nilai priority:
-  - High
-  - Medium
-  - Low
-
-Kenapa penting:
-- styling priority jadi reusable
-- `TaskList` lebih bersih
+- menampilkan badge warna untuk prioritas task
 
 
 File: `frontend/src/components/StatCard.tsx`
 Fungsi:
-- komponen reusable untuk kartu statistik kecil
-
-Dipakai di:
-- Task List
-- Dashboard
-
-Manfaat:
-- tidak perlu menulis markup card yang sama berulang kali
+- komponen reusable untuk kartu statistik
 
 
 File: `frontend/src/utils/taskMetrics.ts`
 Fungsi:
-- helper untuk mengubah array task menjadi data chart dan summary
+- helper untuk mengubah task menjadi data chart dan summary
 
 Function:
-
-1. `buildCompletedVsPendingData(tasks)`
-- menghitung jumlah completed vs pending
-- dipakai untuk Doughnut chart
-
-2. `buildStatusData(tasks)`
-- menghitung task per status
-- dipakai untuk Bar chart
-
-3. `buildWeeklyProductivityData()`
-- saat ini dummy data mingguan
-- dipakai untuk Line chart
-
-4. `getDashboardSummary(tasks)`
-- menghitung:
-  - `completedTasks`
-  - `pendingTasks`
-  - `weeklyCompleted`
-  - `completionRate`
-
-Catatan:
-- `completionRate` aman saat task kosong karena ada pengecekan `tasks.length === 0`
+- `buildCompletedVsPendingData(tasks)`
+- `buildStatusData(tasks)`
+- `buildWeeklyProductivityData()`
+- `getDashboardSummary(tasks)`
 
 
 ========================================
-3. FILE BACKEND YANG TERLIBAT DALAM FETCH
+3. FILE BACKEND YANG TERLIBAT
 ========================================
 
 File: `backend/src/server.js`
 Fungsi:
-- menjalankan server Express
-- membaca port dari environment
-- default port `3000`
-
-Peran dalam integrasi:
-- frontend proxy diarahkan ke port ini
+- menjalankan server Express di port backend
 
 
 File: `backend/src/app.js`
@@ -440,21 +432,14 @@ Fungsi:
 - mengaktifkan:
   - `cors()`
   - `express.json()`
-- mendefinisikan route:
+- mendaftarkan route:
   - `/api/health`
   - `/api/tasks`
   - `/api/users`
   - `/api/groups`
-- memasang middleware error handler
-
-Peran dalam integrasi:
-- request dari frontend pertama kali masuk ke sini
 
 
 File: `backend/src/routes/taskRoutes.js`
-Fungsi:
-- mendefinisikan route task
-
 Route:
 - GET `/api/tasks`
 - GET `/api/tasks/:id`
@@ -462,191 +447,223 @@ Route:
 - PUT `/api/tasks/:id`
 - DELETE `/api/tasks/:id`
 
-Peran dalam integrasi:
-- menghubungkan URL endpoint ke controller yang sesuai
-
 
 File: `backend/src/controllers/tasksController.js`
 Fungsi:
-- berisi logika bisnis untuk task
+- logika bisnis task
 
 Bagian penting:
+- `validateTaskInput(body)`
+- `attachPriority(task)`
+- `sortTasksByPriority(tasks)`
+- `getAllTasks(req, res)`
+- `getTaskById(req, res)`
+- `createTask(req, res)`
+- `updateTask(req, res)`
+- `deleteTask(req, res)`
 
-1. `validateTaskInput(body)`
-- validasi field wajib:
-  - title
-  - deadline
-  - difficulty
-  - duration
-- validasi:
-  - difficulty 1 sampai 5
-  - duration > 0
-  - status hanya pending/in_progress/done
 
-2. `attachPriority(task)`
-- menghitung prioritas task lewat service `calculateTaskPriority`
-- menambahkan field:
-  - `priority_score`
-  - `priority_label`
+File: `backend/src/routes/groupRoutes.js`
+Route:
+- GET `/api/groups`
+- GET `/api/groups/:id`
+- POST `/api/groups`
+- PUT `/api/groups/:id`
+- DELETE `/api/groups/:id`
 
-3. `sortTasksByPriority(tasks)`
-- mengurutkan task berdasarkan:
-  - score tertinggi dulu
-  - deadline terdekat jika score sama
 
-4. `getAllTasks(req, res)`
-- query ke database:
-  - mengambil data dari tabel `tasks`
-  - join ke tabel `users`
-- memberi prioritas
-- mengembalikan JSON array task
+File: `backend/src/controllers/groupsController.js`
+Fungsi:
+- logika bisnis group
 
-5. `createTask(req, res)`
-- validasi request body
-- insert ke tabel `tasks`
-- return task yang baru dibuat
+Bagian penting:
+- `validateGroupInput(body)`
+- `getAllGroups(req, res)`
+- `getGroupById(req, res)`
+- `createGroup(req, res)`
+- `updateGroup(req, res)`
+- `deleteGroup(req, res)`
 
-Peran dalam integrasi:
-- ini inti penghubung antara request API dan database
+
+File: `backend/src/routes/userRoutes.js`
+Route:
+- GET `/api/users`
+- GET `/api/users/:id`
+- POST `/api/users`
+- PUT `/api/users/:id`
+- DELETE `/api/users/:id`
+
+
+File: `backend/src/controllers/usersController.js`
+Fungsi:
+- logika bisnis user
+
+Bagian penting:
+- `getAllUsers(req, res)`
+- `getUserById(req, res)`
+- `createUser(req, res)`
+- `updateUser(req, res)`
+- `deleteUser(req, res)`
+
+Catatan:
+- `getAllUsers` melakukan join ke tabel `groups`
+- backend mengirim `group_id` dan `group_name`
+- data ini dipakai frontend untuk menampilkan anggota group
 
 
 File: `backend/src/config/db.js`
 Fungsi:
-- membuat koneksi PostgreSQL dengan package `pg`
-- membaca konfigurasi dari `.env`
-
-Field env penting:
-- `PGHOST`
-- `PGPORT`
-- `PGDATABASE`
-- `PGUSER`
-- `PGPASSWORD`
-
-Peran dalam integrasi:
-- semua query task menggunakan `pool` dari file ini
+- koneksi PostgreSQL
+- membaca env backend
 
 
 File: `backend/src/services/priorityService.js`
 Fungsi:
-- menghitung skor prioritas task berdasarkan:
-  - jarak deadline
+- menghitung priority task berdasarkan:
+  - deadline
   - difficulty
   - duration
-
-Output:
-- `score`
-- `label` => High / Medium / Low
-
-Peran dalam integrasi:
-- frontend tidak menghitung prioritas sendiri
-- backend yang menentukan prioritas lalu mengirim hasil ke frontend
 
 
 File: `backend/src/middlewares/errorHandler.js`
 Fungsi:
-- menangani error umum dari PostgreSQL dan aplikasi
-
-Contoh:
-- foreign key error
-- duplicate unique value
-- invalid parameter format
-- error custom dari validasi
-
-Peran dalam integrasi:
-- membuat error dari backend punya format JSON yang bisa dibaca frontend
-- lalu frontend menampilkan `error.message`
+- menangani error backend dan database
 
 
 File: `backend/database/schema.sql`
 Fungsi:
 - membuat tabel:
-  - `groups`
-  - `users`
-  - `tasks`
-- mengisi data seed awal
-
-Kenapa penting:
-- tanpa schema ini, endpoint `/api/tasks` akan gagal karena tabel `tasks` belum ada
-
-Masalah yang sempat terjadi:
-- backend sempat error:
-  - `relation "tasks" does not exist`
-- artinya schema database belum dijalankan
-
-Setelah schema diinisialisasi:
-- GET `/api/tasks` berhasil
-- frontend bisa fetch data nyata dari backend
+  - groups
+  - users
+  - tasks
+- mengisi seed data awal
 
 
 ========================================
-4. ALUR FETCH DATA SECARA DETAIL
+4. ALUR FETCH DATA TASK
 ========================================
 
-Langkah detail saat halaman pertama dibuka:
-
-1. `main.tsx` me-render `App`.
-2. `App` mount.
-3. `useEffect` di `App` memanggil `loadTasks()`.
-4. `loadTasks()` memanggil `fetchTasks()`.
-5. `fetchTasks()` menjalankan:
-   `fetch("/api/tasks")`
-6. Jika `VITE_API_BASE_URL` belum diisi dan mode development aktif, frontend memakai fallback `/api`
-7. Vite proxy di `vite.config.ts` meneruskan request ke backend dari `DEV_PROXY_TARGET`
-8. Express menerima request itu di `app.js`.
-9. Express meneruskan ke `taskRoutes.js`.
-10. Route GET `/` memanggil `getAllTasks`.
-11. `getAllTasks` query data dari PostgreSQL.
-12. Hasil query diproses:
-    - join user
-    - hitung priority
-    - sort by priority
-13. Backend mengirim JSON ke frontend.
-14. `parseResponse()` mengecek apakah response sukses.
-15. `normalizeTask()` mengubah format backend ke format UI.
-16. `App.tsx` menyimpan hasil ke state `tasks`.
-17. `TaskList` dan `Dashboard` otomatis re-render dengan data terbaru.
+1. `App.tsx` mount.
+2. `useEffect` memanggil `loadTasks()`.
+3. `loadTasks()` memanggil `fetchTasks()`.
+4. `fetchTasks()` menjalankan `fetch("/api/tasks")`.
+5. Vite proxy meneruskan request ke backend.
+6. Express menerima request.
+7. Route task memanggil `getAllTasks`.
+8. Controller mengambil data dari PostgreSQL.
+9. Controller menambahkan priority score dan label.
+10. Backend mengirim JSON ke frontend.
+11. Frontend menormalisasi data task.
+12. State `tasks` diisi.
+13. `TaskList` dan `Dashboard` merender ulang.
 
 
 ========================================
-5. ALUR CREATE TASK SECARA DETAIL
+5. ALUR CREATE TASK
 ========================================
-
-Langkah detail saat user menambah task:
 
 1. User klik `+ Add Task`.
 2. `TaskList` memanggil `onOpenCreateTask`.
-3. `App.tsx` mengubah `isCreateModalOpen` menjadi `true`.
-4. `TaskFormModal` muncul.
-5. User isi form lalu klik `Save Task`.
-6. `TaskFormModal.handleSubmit()` jalan.
-7. Deadline dari input `datetime-local` diubah ke ISO string.
-8. `onSubmit(payload)` dipanggil.
-9. `App.handleCreateTask(payload)` menerima data itu.
-10. `handleCreateTask` memanggil `createTask(payload)`.
-11. `createTask()` mengirim POST `/api/tasks`.
-12. Backend route POST memanggil `createTask` controller.
-13. Controller validasi input.
-14. Controller insert data ke tabel `tasks`.
-15. Backend mengirim response sukses.
-16. Frontend lalu memanggil `fetchTasks()` lagi.
-17. List task di-refresh agar task baru langsung tampil.
+3. `App.tsx` membuka `TaskFormModal` dalam mode `create`.
+4. User isi form.
+5. `TaskFormModal` memanggil `onSubmit(payload)`.
+6. `App.handleSubmitTask(payload)` memanggil `createTask(payload)`.
+7. Frontend mengirim POST `/api/tasks`.
+8. Backend menyimpan task baru ke database.
+9. Frontend fetch ulang task.
+10. Task baru langsung tampil di UI.
 
 
 ========================================
-6. KENAPA ARSITEKTUR INI BAGUS
+6. ALUR EDIT TASK
 ========================================
 
-1. Komponen UI tidak terlalu banyak tahu soal detail backend.
-2. Semua fetch dipusatkan di `tasksApi.ts`.
-3. Semua tipe data dipusatkan di `types/tasks.ts`.
-4. `App.tsx` menjadi tempat pengelolaan state utama.
-5. Komponen seperti `TaskList`, `Dashboard`, `PriorityBadge`, dan `StatCard` fokus pada tampilan.
-6. Backend memegang logika bisnis seperti validasi dan perhitungan prioritas.
-7. Database menyimpan data permanen, bukan dummy data lagi.
+1. User klik `Edit Task` pada card task.
+2. `TaskList` memanggil `onEditTask(task)`.
+3. `App.tsx` menyimpan data ke `selectedTask`.
+4. `App.tsx` membuka `TaskFormModal` dalam mode `edit`.
+5. `TaskFormModal` mengisi form dari `initialTask`.
+6. User ubah data lalu klik `Update Task`.
+7. `TaskFormModal` memanggil `onSubmit(payload)`.
+8. `App.handleSubmitTask(payload)` memanggil `updateTask(taskId, payload)`.
+9. Frontend mengirim PUT `/api/tasks/:id`.
+10. Backend update data task di database.
+11. Frontend fetch ulang task.
+12. UI task langsung ter-update.
 
 
 ========================================
-7. FILE PALING PENTING UNTUK DIPAHAMI DULU
+7. ALUR GROUP MANAGEMENT
+========================================
+
+Load group:
+1. `App.tsx` memanggil `loadGroups()` saat mount.
+2. `fetchGroups()` mengambil data dari `/api/groups`.
+3. `fetchUsers()` mengambil data dari `/api/users`.
+4. Hasilnya disimpan ke state `groups` dan `users`.
+5. `GroupManagement` merender daftar group.
+
+Create group:
+1. User klik `+ Add Group`.
+2. `GroupFormModal` dibuka dalam mode `create`.
+3. User isi form lalu submit.
+4. `App.handleSubmitGroup(payload)` memanggil `createGroup(payload)`.
+5. Frontend fetch ulang daftar group dan user.
+
+Edit group:
+1. User klik `Edit` pada card group.
+2. `GroupFormModal` dibuka dalam mode `edit`.
+3. User ubah data lalu submit.
+4. `App.handleSubmitGroup(payload)` memanggil `updateGroup(groupId, payload)`.
+5. Frontend fetch ulang daftar group dan user.
+
+Delete group:
+1. User klik `Delete`.
+2. Frontend meminta konfirmasi.
+3. Jika disetujui, frontend memanggil `deleteGroup(groupId)`.
+4. Setelah berhasil, daftar group dan user di-refresh.
+
+Anggota group:
+1. `GroupManagement` menerima `groups` dan `users`.
+2. Untuk setiap group, frontend memfilter user yang `groupId`-nya sama dengan `group.id`.
+3. Nama dan email anggota ditampilkan di card group.
+4. Jika belum ada anggota, frontend menampilkan empty state khusus member.
+
+Assign user:
+1. User memilih nama dari dropdown pada card group.
+2. User klik `Assign User`.
+3. `GroupManagement` memanggil `onAssignUserToGroup(user, group)`.
+4. `App.tsx` memanggil `updateUser(userId, payload)`.
+5. Backend menyimpan `group_id` baru untuk user tersebut.
+6. Frontend refresh group dan user.
+7. Member list langsung berubah di UI.
+
+Remove user:
+1. User klik `Remove` pada member card.
+2. `GroupManagement` memanggil `onRemoveUserFromGroup(user)`.
+3. `App.tsx` memanggil `updateUser(userId, payload)` dengan `group_id: null`.
+4. Backend menyimpan perubahan.
+5. Frontend refresh group dan user.
+6. User hilang dari member list group tersebut.
+
+
+========================================
+8. KENAPA ARSITEKTUR INI BAGUS
+========================================
+
+1. Komponen UI tidak perlu tahu detail query database.
+2. Semua fetch task dipusatkan di `tasksApi.ts`.
+3. Semua fetch group dipusatkan di `groupsApi.ts`.
+4. Semua fetch user dipusatkan di `usersApi.ts`.
+5. Semua tipe data dipusatkan di folder `types`.
+6. `App.tsx` menjadi pusat state utama.
+7. Komponen seperti `TaskList`, `Dashboard`, dan `GroupManagement` fokus pada tampilan.
+8. Backend memegang logika bisnis seperti validasi dan perhitungan prioritas.
+9. Database menyimpan data permanen, bukan dummy data.
+
+
+========================================
+9. FILE PALING PENTING UNTUK DIPAHAMI DULU
 ========================================
 
 Kalau ingin belajar bertahap, urutan baca paling enak:
@@ -654,38 +671,51 @@ Kalau ingin belajar bertahap, urutan baca paling enak:
 1. `frontend/src/main.tsx`
 2. `frontend/src/App.tsx`
 3. `frontend/src/services/tasksApi.ts`
-4. `frontend/src/types/tasks.ts`
-5. `frontend/src/components/TaskList.tsx`
-6. `frontend/src/components/TaskFormModal.tsx`
-7. `frontend/src/components/Dashboard.tsx`
-8. `backend/src/app.js`
-9. `backend/src/routes/taskRoutes.js`
-10. `backend/src/controllers/tasksController.js`
-11. `backend/src/config/db.js`
-12. `backend/database/schema.sql`
+4. `frontend/src/services/groupsApi.ts`
+5. `frontend/src/services/usersApi.ts`
+6. `frontend/src/types/tasks.ts`
+7. `frontend/src/types/groups.ts`
+8. `frontend/src/types/users.ts`
+9. `frontend/src/components/TaskList.tsx`
+10. `frontend/src/components/TaskFormModal.tsx`
+11. `frontend/src/components/GroupManagement.tsx`
+12. `frontend/src/components/GroupFormModal.tsx`
+13. `frontend/src/components/Dashboard.tsx`
+14. `backend/src/app.js`
+15. `backend/src/routes/taskRoutes.js`
+16. `backend/src/controllers/tasksController.js`
+17. `backend/src/routes/groupRoutes.js`
+18. `backend/src/controllers/groupsController.js`
+19. `backend/src/routes/userRoutes.js`
+20. `backend/src/controllers/usersController.js`
+21. `backend/src/config/db.js`
+22. `backend/database/schema.sql`
 
 
 ========================================
-8. KESIMPULAN SINGKAT
+10. KESIMPULAN SINGKAT
 ========================================
 
-Frontend sekarang tidak lagi memakai dummy task.
+Frontend sekarang tidak lagi memakai dummy task untuk task list dan dashboard utama.
 Frontend mengambil data task asli dari backend Express.
-Backend membaca data dari PostgreSQL.
-Tambah task dari modal juga sudah terhubung ke endpoint POST backend.
-Konfigurasi endpoint frontend juga sekarang lebih standar:
+Frontend juga sudah bisa mengedit task lewat endpoint PUT backend.
+Frontend group management juga sudah terhubung ke endpoint group backend.
+Frontend sekarang juga menampilkan anggota group dari data user assignment.
+Frontend juga sudah bisa assign dan remove user ke/dari group lewat endpoint user backend.
+Backend membaca dan menulis data ke PostgreSQL.
 
+Konfigurasi endpoint frontend juga sudah rapi:
 - development:
-  - cukup pakai `/api`
+  - rekomendasi isi lokal ada di `.env.local`
+  - frontend cukup memakai `/api`
   - Vite proxy meneruskan ke `DEV_PROXY_TARGET`
 - production:
   - gunakan `VITE_API_BASE_URL`
-  - tidak perlu hardcode URL backend di komponen React
 
 Jadi alurnya sudah full stack:
 
 React UI
--> fetch via tasksApi.ts
+-> fetch via services
 -> Vite proxy `/api`
 -> Express route/controller
 -> PostgreSQL

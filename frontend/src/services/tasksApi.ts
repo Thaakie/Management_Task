@@ -1,4 +1,11 @@
-import type { BackendTask, BackendTaskStatus, CreateTaskPayload, Task, TaskStatus } from "../types/tasks";
+import type {
+  BackendTask,
+  BackendTaskStatus,
+  CreateTaskPayload,
+  Task,
+  TaskStatus,
+  UpdateTaskPayload,
+} from "../types/tasks";
 
 function getApiBaseUrl() {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -86,6 +93,20 @@ export async function createTask(payload: CreateTaskPayload) {
   const data = await parseResponse<{ data: BackendTask }>(
     await fetch(`${API_BASE_URL}/tasks`, {
       method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+
+  return normalizeTask(data.data);
+}
+
+export async function updateTask(taskId: number, payload: UpdateTaskPayload) {
+  const data = await parseResponse<{ data: BackendTask }>(
+    await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+      method: "PUT",
       headers: {
         "Content-Type": "application/json",
       },

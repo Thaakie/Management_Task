@@ -7,6 +7,7 @@ type TaskListProps = {
   error: string;
   isLoading: boolean;
   onOpenCreateTask: () => void;
+  onEditTask: (task: Task) => void;
 };
 
 const priorityRank: Record<TaskPriority, number> = {
@@ -21,7 +22,7 @@ const statusStyles: Record<Task["status"], string> = {
   Pending: "bg-slate-400/15 text-slate-100 border-slate-400/30",
 };
 
-export function TaskList({ tasks, error, isLoading, onOpenCreateTask }: TaskListProps) {
+export function TaskList({ tasks, error, isLoading, onOpenCreateTask, onEditTask }: TaskListProps) {
   const sortedTasks = [...tasks].sort((first, second) => {
     const priorityDiff = priorityRank[first.priority] - priorityRank[second.priority];
 
@@ -110,6 +111,16 @@ export function TaskList({ tasks, error, isLoading, onOpenCreateTask }: TaskList
                       <span>Difficulty: {task.difficulty}/5</span>
                       <span>Duration: {task.duration} hours</span>
                       <span>Assignee: {task.assignedUserName ?? "Unassigned"}</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onEditTask(task)}
+                        className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10"
+                      >
+                        Edit Task
+                      </button>
                     </div>
                   </div>
 

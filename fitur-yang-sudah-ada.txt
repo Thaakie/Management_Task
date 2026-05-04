@@ -1,0 +1,375 @@
+FITUR YANG SUDAH ADA DI PROJECT
+
+========================================
+1. FRONTEND
+========================================
+
+Stack frontend:
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Chart.js
+- react-chartjs-2
+
+Halaman / tampilan yang sudah ada:
+
+1. Task List Page
+- Menampilkan daftar task dari backend
+- Task diurutkan berdasarkan priority lalu deadline
+- Menampilkan:
+  - title
+  - description
+  - deadline
+  - priority
+  - status
+  - difficulty
+  - duration
+  - assignee
+- Ada tombol:
+  - `+ Add Task`
+  - `Edit Task`
+- Ada state loading
+- Ada state error
+- Ada empty state jika task belum ada
+
+2. Dashboard Page
+- Menampilkan ringkasan task
+- Menampilkan chart:
+  - Completed vs Pending
+  - Tasks per Status
+  - Weekly Productivity
+- Dashboard memakai data backend untuk:
+  - completed vs pending
+  - tasks per status
+- Weekly productivity masih dummy data untuk visual demo
+
+3. Group Management Page
+- Menampilkan daftar group dari backend
+- Menampilkan:
+  - group name
+  - description
+  - group id
+  - member count
+  - member list per group
+- Menyediakan assign user ke group dari frontend
+- Menyediakan remove user dari group dari frontend
+- Ada tombol:
+  - `+ Add Group`
+  - `Edit`
+  - `Delete`
+- Ada state loading
+- Ada state error
+- Ada empty state jika group belum ada
+- Jika group belum punya anggota, tampil empty state khusus member
+
+4. Statistik Ringkas
+- Total tasks
+- Completed tasks
+- High priority tasks
+- Upcoming deadlines
+- This week's focus
+- Task completion rate
+- Pending tasks
+- Weekly output
+- Total groups
+- Assigned members
+- Unassigned users
+
+5. Task Modal
+- Modal form untuk create task
+- Modal yang sama dipakai untuk edit task
+- Input yang sudah ada:
+  - title
+  - description
+  - deadline
+  - status
+  - difficulty
+  - duration
+- Ada validasi sederhana di sisi frontend
+- Setelah submit sukses, list task di-refresh
+
+6. Group Modal
+- Modal form untuk create group
+- Modal yang sama dipakai untuk edit group
+- Input yang sudah ada:
+  - name
+  - description
+- Ada validasi sederhana di sisi frontend
+- Setelah submit sukses, list group di-refresh
+
+7. User visibility for group assignment
+- Frontend mengambil data user dari backend
+- User dikelompokkan berdasarkan `group_id`
+- Setiap card group menampilkan:
+  - jumlah member
+  - nama member
+  - email member
+- Frontend bisa memilih user dari dropdown lalu assign ke group
+- Frontend bisa remove user dari group
+
+8. UI dan Styling
+- Responsive layout
+- Clean modern dark theme
+- Tailwind CSS sudah aktif
+- Reusable component yang sudah ada:
+  - PriorityBadge
+  - StatCard
+  - TaskList
+  - Dashboard
+  - TaskFormModal
+  - GroupManagement
+  - GroupFormModal
+
+9. Fitur frontend yang belum ada
+- Delete task dari UI belum ada
+- Assign user ke task dari frontend belum ada
+- Filter task belum ada
+- Search task belum ada
+- Detail task page belum ada
+- Weekly productivity masih belum memakai data asli backend
+
+
+========================================
+2. BACKEND
+========================================
+
+Stack backend:
+- Node.js
+- Express
+- PostgreSQL
+- pg
+
+Endpoint yang sudah ada:
+
+1. Health Check
+- GET `/api/health`
+
+2. Task API
+- GET `/api/tasks`
+- GET `/api/tasks/:id`
+- POST `/api/tasks`
+- PUT `/api/tasks/:id`
+- DELETE `/api/tasks/:id`
+
+3. User API
+- GET `/api/users`
+- GET `/api/users/:id`
+- POST `/api/users`
+- PUT `/api/users/:id`
+- DELETE `/api/users/:id`
+
+4. Group API
+- GET `/api/groups`
+- GET `/api/groups/:id`
+- POST `/api/groups`
+- PUT `/api/groups/:id`
+- DELETE `/api/groups/:id`
+
+Fitur backend task yang sudah ada:
+- Ambil semua task
+- Ambil detail task berdasarkan id
+- Tambah task baru
+- Update task
+- Hapus task
+- Validasi input:
+  - title wajib
+  - deadline wajib
+  - difficulty wajib
+  - duration wajib
+  - difficulty 1 sampai 5
+  - duration > 0
+  - status hanya:
+    - pending
+    - in_progress
+    - done
+
+Fitur priority calculation:
+- Backend menghitung priority score otomatis
+- Backend menghasilkan priority label:
+  - High
+  - Medium
+  - Low
+- Perhitungan berdasarkan:
+  - deadline
+  - difficulty
+  - duration
+
+Fitur backend user yang sudah ada:
+- Ambil semua user
+- Ambil detail user berdasarkan id
+- Tambah user baru
+- Update user
+- Hapus user
+- User bisa terhubung ke group lewat `group_id`
+
+Fitur backend group yang sudah ada:
+- Ambil semua group
+- Ambil detail group berdasarkan id
+- Tambah group baru
+- Update group
+- Hapus group
+
+
+========================================
+3. DATABASE
+========================================
+
+Database yang sudah ada:
+- PostgreSQL
+
+Tabel yang sudah ada:
+- groups
+- users
+- tasks
+
+Relasi yang sudah ada:
+- users bisa terhubung ke groups
+- tasks bisa terhubung ke users lewat assigned_user_id
+
+Seed data yang sudah ada:
+- sample groups
+- sample users
+- sample tasks
+
+
+========================================
+4. INTEGRASI FRONTEND DAN BACKEND
+========================================
+
+Yang sudah terhubung:
+
+1. Fetch task dari backend
+- Frontend mengambil data dari `/api/tasks`
+- Data backend diubah ke format UI lewat `tasksApi.ts`
+
+2. Create task ke backend
+- Form modal frontend mengirim data ke POST `/api/tasks`
+- Setelah berhasil, frontend fetch ulang list task
+
+3. Edit task ke backend
+- Form modal task bisa dibuka dalam mode edit
+- Frontend mengirim data ke PUT `/api/tasks/:id`
+- Setelah berhasil, frontend fetch ulang list task
+
+4. Fetch group dari backend
+- Frontend mengambil data dari `/api/groups`
+- Data backend diubah ke format UI lewat `groupsApi.ts`
+
+5. Fetch user dari backend
+- Frontend mengambil data dari `/api/users`
+- Data user dipakai untuk menampilkan member di setiap group
+
+6. Assign user ke group dari frontend
+- Frontend mengirim data ke PUT `/api/users/:id`
+- Payload user mengubah nilai `group_id`
+- Setelah berhasil, frontend fetch ulang group dan user
+
+7. Remove user dari group dari frontend
+- Frontend mengirim data ke PUT `/api/users/:id`
+- `group_id` diubah menjadi `null`
+- Setelah berhasil, frontend fetch ulang group dan user
+
+8. Create group ke backend
+- Form modal group mengirim data ke POST `/api/groups`
+- Setelah berhasil, frontend fetch ulang list group
+
+9. Edit group ke backend
+- Form modal group bisa dibuka dalam mode edit
+- Frontend mengirim data ke PUT `/api/groups/:id`
+- Setelah berhasil, frontend fetch ulang list group
+
+10. Delete group ke backend
+- Frontend memanggil DELETE `/api/groups/:id`
+- Setelah berhasil, frontend fetch ulang list group
+
+11. Vite proxy development
+- Frontend bisa request ke `/api/...`
+- Vite meneruskan request ke backend
+
+12. Env configuration
+- Ada `.env.example`
+- Ada `.env.local`
+- Development direkomendasikan memakai:
+  - `DEV_PROXY_TARGET`
+- Production bisa memakai:
+  - `VITE_API_BASE_URL`
+
+Yang belum terhubung:
+- frontend belum memakai endpoint delete task
+- frontend belum memakai user CRUD penuh
+- frontend belum menyediakan UI untuk assign user ke task
+
+
+========================================
+5. FILE PENTING YANG SUDAH ADA
+========================================
+
+Frontend:
+- `frontend/src/App.tsx`
+- `frontend/src/main.tsx`
+- `frontend/src/index.css`
+- `frontend/src/components/TaskList.tsx`
+- `frontend/src/components/Dashboard.tsx`
+- `frontend/src/components/TaskFormModal.tsx`
+- `frontend/src/components/GroupManagement.tsx`
+- `frontend/src/components/GroupFormModal.tsx`
+- `frontend/src/components/PriorityBadge.tsx`
+- `frontend/src/components/StatCard.tsx`
+- `frontend/src/services/tasksApi.ts`
+- `frontend/src/services/groupsApi.ts`
+- `frontend/src/services/usersApi.ts`
+- `frontend/src/types/tasks.ts`
+- `frontend/src/types/groups.ts`
+- `frontend/src/types/users.ts`
+- `frontend/src/utils/taskMetrics.ts`
+- `frontend/vite.config.ts`
+- `frontend/.env.example`
+
+Backend:
+- `backend/src/server.js`
+- `backend/src/app.js`
+- `backend/src/routes/groupRoutes.js`
+- `backend/src/controllers/groupsController.js`
+- `backend/src/routes/userRoutes.js`
+- `backend/src/controllers/usersController.js`
+- `backend/src/routes/taskRoutes.js`
+- `backend/src/controllers/tasksController.js`
+- `backend/src/config/db.js`
+- `backend/src/services/priorityService.js`
+- `backend/src/middlewares/errorHandler.js`
+- `backend/database/schema.sql`
+
+
+========================================
+6. STATUS SAAT INI
+========================================
+
+Yang sudah selesai:
+- UI task management sudah ada
+- Fetch task dari backend sudah jalan
+- Create task dari frontend ke backend sudah jalan
+- Edit task dari frontend ke backend sudah jalan
+- Backend task API sudah jalan
+- Backend user API sudah jalan
+- Backend group API sudah jalan
+- Group management frontend sudah ada
+- Member group dari user assignment sudah terlihat di frontend
+- Assign user ke group dari frontend sudah jalan
+- Remove user dari group dari frontend sudah jalan
+- Fetch, create, edit, dan delete group dari frontend sudah jalan
+- Database schema sudah ada
+- Tailwind CSS sudah aktif
+- Build frontend berhasil
+
+Yang masih bisa dikembangkan:
+- Delete task dari UI
+- Filter task
+- Search task
+- Assign user ke group dari frontend
+- Assign user ke task dari frontend
+- Weekly productivity pakai data asli
+- Authentication / login
+- Notifikasi deadline
+- Pagination
+- Detail task page

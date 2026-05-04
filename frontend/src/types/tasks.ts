@@ -38,3 +38,5 @@ export type CreateTaskPayload = {
   duration: number;
   status: BackendTaskStatus;
 };
+
+export type UpdateTaskPayload = CreateTaskPayload;

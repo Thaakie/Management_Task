@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from "react";
-import type { BackendTaskStatus, CreateTaskPayload } from "../types/tasks";
+import { useEffect, useState, type FormEvent } from "react";
+import type { BackendTaskStatus, CreateTaskPayload, Task } from "../types/tasks";
 
 type TaskFormModalProps = {
   isOpen: boolean;
   isSubmitting: boolean;
+  mode: "create" | "edit";
+  initialTask?: Task | null;
   onClose: () => void;
   onSubmit: (payload: CreateTaskPayload) => Promise<void>;
 };
@@ -17,9 +19,54 @@ const initialFormState: CreateTaskPayload = {
   status: "pending",
 };
 
-export function TaskFormModal({ isOpen, isSubmitting, onClose, onSubmit }: TaskFormModalProps) {
+function toLocalDateTimeValue(dateString: string) {
+  const date = new Date(dateString);
+  const offsetDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return offsetDate.toISOString().slice(0, 16);
+}
+
+function mapTaskStatusToBackend(status: Task["status"]): BackendTaskStatus {
+  if (status === "Completed") {
+    return "done";
+  }
+
+  if (status === "In Progress") {
+    return "in_progress";
+  }
+
+  return "pending";
+}
+
+export function TaskFormModal({
+  isOpen,
+  isSubmitting,
+  mode,
+  initialTask,
+  onClose,
+  onSubmit,
+}: TaskFormModalProps) {
   const [formData, setFormData] = useState<CreateTaskPayload>(initialFormState);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    if (mode === "edit" && initialTask) {
+      setFormData({
+        title: initialTask.title,
+        description: initialTask.description ?? "",
+        deadline: toLocalDateTimeValue(initialTask.deadlineValue),
+        difficulty: initialTask.difficulty,
+        duration: initialTask.duration,
+        status: mapTaskStatusToBackend(initialTask.status),
+      });
+      return;
+    }
+
+    setFormData(initialFormState);
+  }, [initialTask, isOpen, mode]);
 
   if (!isOpen) {
     return null;
@@ -77,8 +124,12 @@ export function TaskFormModal({ isOpen, isSubmitting, onClose, onSubmit }: TaskF
       <div className="w-full max-w-2xl rounded-[2rem] border border-white/10 bg-slate-900 p-6 shadow-2xl shadow-slate-950/50 sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white">Create Task</h2>
-            <p className="mt-1 text-sm text-slate-300">This form sends data directly to the Express backend.</p>
+            <h2 className="text-2xl font-bold text-white">{mode === "create" ? "Create Task" : "Edit Task"}</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              {mode === "create"
+                ? "This form sends data directly to the Express backend."
+                : "Update the task details and save the changes back to the backend."}
+            </p>
           </div>
 
           <button
@@ -182,7 +233,7 @@ export function TaskFormModal({ isOpen, isSubmitting, onClose, onSubmit }: TaskF
               disabled={isSubmitting}
               className="rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSubmitting ? "Saving..." : "Save Task"}
+              {isSubmitting ? "Saving..." : mode === "create" ? "Save Task" : "Update Task"}
             </button>
           </div>
         </form>
