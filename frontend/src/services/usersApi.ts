@@ -57,3 +57,25 @@ export async function updateUser(userId: number, payload: UserPayload) {
 
   return normalizeUser(data.data);
 }
+
+export async function createUser(payload: UserPayload) {
+  const data = await parseResponse<{ data: BackendUser }>(
+    await fetch(`${API_BASE_URL}/users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+
+  return normalizeUser(data.data);
+}
+
+export async function deleteUser(userId: number) {
+  return parseResponse<{ message: string }>(
+    await fetch(`${API_BASE_URL}/users/${userId}`, {
+      method: "DELETE",
+    }),
+  );
+}
