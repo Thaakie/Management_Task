@@ -47,21 +47,22 @@ Halaman / tampilan yang sudah ada:
 3. Group Management Page
 - Menampilkan daftar group dari backend
 - Menampilkan:
-  - group name
-  - description
-  - group id
-  - member count
-  - member list per group
+  - nama kelompok (group name)
+  - deskripsi
+  - id kelompok
+  - jumlah anggota
+  - daftar anggota per kelompok
 - Menyediakan assign user ke group dari frontend
 - Menyediakan remove user dari group dari frontend
 - Ada tombol:
-  - `+ Add Group`
+  - `+ Tambah Kelompok`
   - `Edit`
-  - `Delete`
+  - `Hapus`
 - Ada state loading
 - Ada state error
 - Ada empty state jika group belum ada
 - Jika group belum punya anggota, tampil empty state khusus member
+- Semua teks UI sudah dalam Bahasa Indonesia
 
 4. Statistik Ringkas
 - Total tasks
@@ -98,7 +99,7 @@ Halaman / tampilan yang sudah ada:
 - Ada validasi sederhana di sisi frontend
 - Setelah submit sukses, list group di-refresh
 
-7. User visibility for group assignment
+7. User Management
 - Frontend mengambil data user dari backend
 - User dikelompokkan berdasarkan `group_id`
 - Setiap card group menampilkan:
@@ -107,6 +108,8 @@ Halaman / tampilan yang sudah ada:
   - email member
 - Frontend bisa memilih user dari dropdown lalu assign ke group
 - Frontend bisa remove user dari group
+- Frontend bisa tambah user baru melalui modal form
+- User yang baru ditambahkan langsung tersedia untuk di-assign ke kelompok
 
 8. UI dan Styling
 - Responsive layout
@@ -123,6 +126,8 @@ Halaman / tampilan yang sudah ada:
 
 9. Fitur frontend yang belum ada
 - Delete task dari UI belum ada
+- Delete user dari UI belum ada (hanya bisa remove dari group)
+- Edit user dari UI belum ada
 - Assign user ke task dari frontend belum ada
 - Filter task belum ada
 - Search task belum ada
@@ -358,9 +363,11 @@ Yang sudah selesai:
 - Assign user ke group dari frontend sudah jalan
 - Remove user dari group dari frontend sudah jalan
 - Fetch, create, edit, dan delete group dari frontend sudah jalan
+- Create user dari frontend ke backend sudah jalan
 - Database schema sudah ada
 - Tailwind CSS sudah aktif
 - Build frontend berhasil
+- Semua teks UI dalam Bahasa Indonesia
 
 Yang masih bisa dikembangkan:
 - Delete task dari UI

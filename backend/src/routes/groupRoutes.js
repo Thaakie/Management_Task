@@ -1,12 +1,6 @@
 const express = require("express");
 
-const {
-  getAllGroups,
-  getGroupById,
-  createGroup,
-  updateGroup,
-  deleteGroup
-} = require("../controllers/groupsController");
+const { getAllGroups, getGroupById, createGroup, updateGroup, deleteGroup } = require("../controllers/groupsController");
 const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();

@@ -1,0 +1,325 @@
+RENCANA PENGEMBANGAN SISTEM MANAJEMEN TUGAS AKADEMIK
+=====================================================
+
+Sistem saat ini sudah berfungsi dengan baik sebagai task manager full-stack.
+Berikut adalah 3 fitur strategis yang akan dikembangkan untuk meningkatkan
+sistem menjadi platform kolaborasi tim yang lengkap dan profesional.
+
+
+1. FITUR LOGIN (AUTHENTICATION & AUTHORIZATION SYSTEM)
+======================================================
+
+Latar Belakang:
+- Sistem saat ini belum memiliki autentikasi
+- Semua data dapat diakses oleh siapa saja tanpa pembatasan
+- Tidak ada konsep "user yang sedang login"
+- Tidak cocok untuk multi-user environment
+
+Rencana Implementasi:
+
+A. Backend Development:
+   - Tambah tabel baru: auth_users (id, email, password_hash, role, created_at)
+   - Implementasi JWT (JSON Web Tokens) untuk session management
+   - Password hashing menggunakan bcrypt atau argon2
+   - Middleware autentikasi untuk melindungi endpoint API
+   - Refresh token mechanism untuk security yang lebih baik
+   
+   API Endpoints Baru:
+   - POST /api/auth/register    → Registrasi user baru
+   - POST /api/auth/login       → Login user (return JWT token)
+   - POST /api/auth/logout      → Logout user (invalidate token)
+   - POST /api/auth/refresh     → Refresh access token
+   - GET  /api/auth/me          → Get current user profile
+   - PUT  /api/auth/profile     → Update user profile
+   - PUT  /api/auth/change-password → Change password
+
+B. Frontend Development:
+   - Halaman Login (email + password)
+   - Halaman Register (name, email, password, confirm password)
+   - Protected Routes (hanya bisa diakses setelah login)
+   - Auto-redirect ke login jika token expired
+   - Token storage yang aman (secure cookies atau localStorage)
+   - Logout button di header/navigation
+   - User profile dropdown
+
+C. Security Features:
+   - Rate limiting untuk login attempts
+   - CORS configuration yang lebih ketat
+   - HTTPS enforcement (production)
+   - CSRF protection
+   - Input validation dan sanitization
+
+D. Database Changes:
+   - Tambah kolom user_id di tabel tasks, groups, users
+   - Setiap data terhubung ke user yang membuatnya
+   - Track created_by dan updated_by
+
+
+2. DATA ISOLATED PER USER (MULTI-TENANCY & PERMISSION SYSTEM)
+==============================================================
+
+Latar Belakang:
+- Saat ini semua task, group, dan user dapat dilihat oleh semua orang
+- Tidak ada pembatasan berdasarkan user yang login
+- Tidak ada privacy protection
+- Tidak cocok untuk environment dengan banyak user/team
+
+Rencana Implementasi:
+
+A. Database Schema Enhancement:
+   
+   ALTER TABLE groups ADD COLUMN owner_id INTEGER REFERENCES auth_users(id);
+   ALTER TABLE users ADD COLUMN created_by INTEGER REFERENCES auth_users(id);
+   ALTER TABLE tasks ADD COLUMN created_by INTEGER REFERENCES auth_users(id);
+   
+   Tambah tabel group_members:
+   - id (SERIAL PRIMARY KEY)
+   - group_id (INTEGER → groups.id)
+   - user_id (INTEGER → users.id)
+   - role (VARCHAR: 'owner', 'admin', 'member', 'guest')
+   - joined_at (TIMESTAMP)
+   - permissions (JSON: custom permissions)
+
+B. Backend Logic:
+   - Setiap query harus filter berdasarkan user yang login
+   - User hanya bisa melihat data mereka sendiri
+   - Group owner punya full access ke group mereka
+   - Group members punya access sesuai role mereka
+   - Implementasi permission checking middleware
+   
+   Query Pattern:
+   - GET /api/tasks → hanya return tasks milik user atau group member
+   - GET /api/groups → hanya return groups yang user adalah member
+   - GET /api/users → hanya return users dalam group yang sama
+
+C. Permission System:
+   
+   Role Hierarchy:
+   - Owner: Full control (create, read, update, delete, manage members)
+   - Admin: Manage tasks and members (no delete group)
+   - Member: Create and edit own tasks, view all tasks
+   - Guest: View only access
+   
+   Permission Matrix:
+   - Create Task: Owner, Admin, Member
+   - Edit Any Task: Owner, Admin
+   - Delete Task: Owner, Admin (own task: Member)
+   - Manage Members: Owner, Admin
+   - Export PDF: Owner, Admin, Member
+
+D. Frontend Logic:
+   - Data yang ditampilkan hanya milik user yang login
+   - Group collaboration tetap bisa dengan permission yang tepat
+   - User bisa invite other users ke group mereka
+   - Show/hide UI elements based on permissions
+   - Real-time permission updates
+
+E. API Response Format:
+   - Tambah field permissions di response
+   - Frontend bisa check: user.permissions.canEdit, etc.
+   - Consistent error messages for permission denied
+
+
+3. EXPORT KE PDF (REPORT GENERATION & SHARING)
+===============================================
+
+Latar Belakang:
+- Tidak ada cara untuk export data ke format yang bisa di-share
+- Team assignment hanya terlihat di aplikasi
+- Sulit untuk presentasi progress ke dosen/pembimbing
+- Perlu dokumentasi fisik/digital yang portable
+
+Rencana Implementasi:
+
+A. Export Features:
+
+   1. Export Task List to PDF:
+      - Semua task dalam group/team
+      - Detail lengkap: judul, deskripsi, deadline, status, priority, assignee
+      - Sorted by priority → deadline
+      - Summary statistics (total, completed, pending, overdue)
+      - Filter options: by status, priority, date range, assignee
+      
+   2. Export Group Assignment to PDF:
+      - Daftar anggota group dengan roles
+      - Task yang di-assign ke masing-masing member
+      - Progress per member (completed/total tasks)
+      - Workload distribution chart
+      - Timeline dan deadline overview
+      
+   3. Export Dashboard Report:
+      - Charts dan graphs dari dashboard
+      - Summary statistics dengan visual indicators
+      - Weekly productivity trends
+      - Completion rate analysis
+      - Upcoming deadlines this week
+      
+   4. Export Individual Task Report:
+      - Detail satu task spesifik
+      - History updates (jika ada)
+      - Comments/discussion (jika ada fitur comments)
+      - Attachments list (jika ada)
+
+B. Technical Implementation:
+
+   Option 1: Client-Side Generation (Recommended)
+   - Library: jsPDF + jsPDF-AutoTable
+   - Generate PDF langsung di browser
+   - Fast response, no server load
+   - Custom styling dengan CSS-to-PDF conversion
+   
+   Option 2: Server-Side Generation
+   - Library: PDFKit atau Puppeteer
+   - Generate PDF di server
+   - Lebih konsisten formatting
+   - Bisa generate di background
+   
+   Option 3: Hybrid Approach
+   - HTML template di server
+   - Convert to PDF menggunakan Puppeteer
+   - Download dari client
+   - Best quality dan flexibility
+
+C. PDF Template Design:
+
+   Header:
+   - Logo/Nama Aplikasi
+   - Nama Group/Team
+   - Tanggal Export
+   - Generated by: [Username]
+   
+   Table of Contents (optional):
+   - Sections dengan page numbers
+   
+   Main Content:
+   - Executive Summary
+   - Task List dengan status indicators
+   - Member Assignments
+   - Charts dan Graphs
+   - Timeline/Gantt Chart (optional)
+   
+   Footer:
+   - Page numbers
+   - Confidentiality notice
+   - Generated timestamp
+   - Contact information
+
+D. User Interface:
+
+   Export Button Location:
+   - Task List page: Export current view
+   - Group Management: Export group details
+   - Dashboard: Export full report
+   - Individual task: Export single task
+   
+   Export Dialog:
+   - Pilih tipe report (Task List / Group / Dashboard)
+   - Pilih filter (date range, status, priority)
+   - Pilih format (PDF / Excel / CSV)
+   - Preview sebelum download
+   - Email option (send to team members)
+   
+   Progress Indicator:
+   - Show generation progress
+   - Estimated time
+   - Cancel option
+
+E. Advanced Features (Future):
+
+   - Scheduled Reports (auto-generate weekly/monthly)
+   - Email Integration (send PDF to team members)
+   - Custom Templates (user-defined layouts)
+   - Bulk Export (multiple groups at once)
+   - QR Code in PDF (link back to live report)
+   - Watermarking (for confidential documents)
+   - Digital Signature (for official documents)
+
+
+INTEGRASI KETIGA FITUR
+======================
+
+Ketiga fitur ini saling melengkapi dan menciptakan ekosistem yang lengkap:
+
+Use Case Scenario:
+1. User register dan login ke sistem
+2. Membuat group "Tugas Akhir Sistem Informasi"
+3. Invite team members ke group (dengan email invitation)
+4. Assign tasks ke masing-masing member
+5. Track progress melalui dashboard
+6. Export task assignment ke PDF
+7. Share PDF ke group members via email
+8. Members bisa lihat progress tanpa perlu login (dari PDF)
+9. Update progress secara real-time di aplikasi
+10. Export progress report mingguan untuk dosen pembimbing
+
+Benefits:
+- Multi-user collaboration yang aman
+- Privacy dan security terjaga
+- Easy sharing dan documentation
+- Professional reporting
+- Scalable untuk banyak teams
+
+
+ROADMAP PENGEMBANGAN
+====================
+
+Phase 1: Authentication System (2-3 minggu)
+- Week 1: Backend auth system (JWT, password hashing)
+- Week 2: Frontend login/register UI
+- Week 3: Protected routes & session management
+
+Phase 2: Data Isolation (3-4 minggu)
+- Week 1: Database schema modification
+- Week 2: Backend permission logic
+- Week 3: API endpoint updates
+- Week 4: Frontend permission UI
+
+Phase 3: PDF Export (2-3 minggu)
+- Week 1: PDF generation library integration
+- Week 2: Template design & implementation
+- Week 3: UI integration & testing
+
+Total Estimated Time: 7-10 minggu
+
+
+TEKNOLOGI STACK TAMBAHAN
+========================
+
+Untuk Authentication:
+- bcryptjs (password hashing)
+- jsonwebtoken (JWT tokens)
+- express-rate-limit (security)
+- helmet (security headers)
+
+Untuk PDF Export:
+- jspdf (PDF generation)
+- jspdf-autotable (tables in PDF)
+- html2canvas (screenshot charts)
+- chartjs-node-canvas (render charts)
+
+Untuk Testing:
+- jest (unit tests)
+- supertest (API testing)
+- cypress (E2E testing)
+
+
+KESIMPULAN
+==========
+
+Dengan implementasi ketiga fitur ini, sistem akan bertransformasi dari
+"task manager sederhana" menjadi "platform kolaborasi tim akademik yang
+lengkap dan profesional" yang siap untuk:
+
+✅ Digunakan oleh multiple users secara bersamaan
+✅ Menjaga privacy dan security data setiap user
+✅ Memfasilitasi kolaborasi tim yang efektif
+✅ Menyediakan dokumentasi yang bisa di-share
+✅ Scalable untuk deployment production
+✅ Memberikan user experience yang profesional
+
+Sistem ini akan cocok untuk:
+- Manajemen tugas kuliah kelompok
+- Koordinasi proyek akhir/skripsi
+- Team collaboration di kelas
+- Progress tracking untuk dosen pembimbing
+- Portfolio management untuk mahasiswa
