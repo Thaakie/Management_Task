@@ -1,0 +1,114 @@
+================================================================
+DOKUMENTASI SISTEM MANAJEMEN TUGAS AKADEMIK - FINAL UPDATE
+================================================================
+
+Tanggal: 6 Mei 2026
+Versi: 2.1.0 (Stable Release)
+Status: Produksi & Terintegrasi
+
+================================================================
+1. RINGKASAN SISTEM
+================================================================
+
+Sistem Manajemen Tugas Akademik kini telah bertransformasi dari aplikasi 
+CRUD sederhana menjadi platform kolaborasi multi-user yang aman dengan 
+desain visual premium. Sistem ini memisahkan data antar pengguna secara 
+ketat namun tetap mendukung interoperabilitas tim melalui fitur Kelompok.
+
+================================================================
+2. APA YANG BERUBAH VS APA YANG TETAP
+================================================================
+
+A. YANG BERUBAH (MODERNISASI):
+   - Alur Akses: Sekarang memerlukan Login/Register di awal aplikasi.
+   - Keamanan: Password disimpan dalam bentuk hash (bcrypt), tidak lagi plain text.
+   - Visibilitas Data: User hanya melihat data miliknya sendiri (Data Isolation).
+   - Estetika UI: Total redesign dengan palet warna "Creamy Nature".
+   - Fitur Baru: Ekspor PDF untuk Laporan Tugas, Kelompok, dan Dasbor.
+   - API Security: Menggunakan JWT (JSON Web Token) untuk setiap request.
+
+B. YANG TETAP (CORE FEATURES):
+   - Struktur Dasar: Manajemen Tugas (Tasks), Kelompok (Groups), dan Pengguna (Users).
+   - Database: Tetap menggunakan PostgreSQL sebagai penyimpanan utama.
+   - Teknologi Core: Express.js (Backend) dan React (Frontend).
+   - Logika Prioritas: Algoritma perhitungan prioritas tugas otomatis tetap dipertahankan.
+
+================================================================
+3. CARA KERJA SISTEM (INTEGRATED WORKFLOW)
+================================================================
+
+A. PROSES OTENTIKASI:
+   1. User melakukan Register/Login melalui AuthForm.
+   2. Backend (authController) memverifikasi kredensial.
+   3. Jika valid, Backend mengirimkan JWT Token ke Frontend.
+   4. Frontend menyimpan Token di localStorage dan menggunakannya untuk 
+      semua komunikasi API selanjutnya.
+
+B. ISOLASI DATA (MULTI-TENANCY):
+   - Setiap Tugas (Task) memiliki kolom `created_by`.
+   - Backend memfilter query SQL berdasarkan ID user yang ada di dalam Token.
+   - Konsistensi: Jika user A login, dia tidak akan pernah melihat data milik user B, 
+     kecuali jika mereka berada dalam kelompok yang sama.
+
+C. EKSPOR LAPORAN (PDF SERVICE):
+   - Menggunakan library `pdfkit` di sisi Backend.
+   - Data diambil secara dinamis dari database, dihitung skor prioritasnya, 
+     lalu dirender menjadi dokumen PDF yang profesional.
+   - Frontend menyediakan tombol akses cepat di Dashboard dan Manajemen Kelompok.
+
+================================================================
+4. SPESIFIKASI DESAIN (PREMIUM LOOK)
+================================================================
+
+Sistem menggunakan palet warna "Creamy Nature" untuk kenyamanan mata:
+- Primary: #546B41 (Hijau Tua - untuk tombol utama & judul)
+- Secondary: #99AD7A (Hijau Sage - untuk badge & elemen sekunder)
+- Accent: #DCCCAC (Beige Hangat - untuk aksen & border)
+- Background: #FFF8EC (Putih Krim - untuk latar belakang utama)
+
+Prinsip Desain:
+- Sudut Melengkung (Rounded 2rem/3xl) untuk kesan modern.
+- Bayangan Lembut (Soft Shadows) untuk kedalaman visual.
+- Tipografi: Inter (Body) & Playfair Display (Headings).
+
+================================================================
+5. PANDUAN INSTALASI & PERBAIKAN (PENTING)
+================================================================
+
+Jika mengalami error saat pertama kali menjalankan sistem:
+
+1. MODUL HILANG (e.g., 'bcryptjs'):
+   Masalah: Terjadi karena dependensi belum terinstal sempurna.
+   Solusi: Jalankan `npm install` di dalam folder `backend`.
+
+2. CSS @APPLY ERROR:
+   Masalah: Penggunaan utilitas `group` di dalam `@apply` di CSS.
+   Solusi: Telah diperbaiki dengan menghapus utilitas tersebut dari index.css 
+          dan menggunakannya langsung pada elemen HTML.
+
+3. DATABASE CONNECTION:
+   Pastikan PostgreSQL berjalan dan file `.env` di backend sudah 
+   berisi kredensial yang benar.
+
+================================================================
+6. DAFTAR ENDPOINT API TERBARU
+================================================================
+
+[OTENTIKASI]
+- POST /api/auth/register : Daftar akun baru
+- POST /api/auth/login    : Masuk ke sistem
+
+[MANAJEMEN DATA] (Memerlukan Token)
+- GET /api/tasks          : Ambil daftar tugas user
+- GET /api/groups         : Ambil daftar kelompok user
+- GET /api/users          : Ambil daftar pengguna terkait
+
+[EKSPOR PDF] (Memerlukan Token)
+- GET /api/export/pdf/tasks     : Laporan semua tugas
+- GET /api/export/pdf/dashboard : Laporan ringkasan dasbor
+- GET /api/export/pdf/groups/:id: Laporan spesifik kelompok
+
+================================================================
+Dokumentasi ini adalah acuan resmi operasional sistem.
+Dikembangkan untuk: Tugas Pemrograman Web I - Semester 4.
+================================================================

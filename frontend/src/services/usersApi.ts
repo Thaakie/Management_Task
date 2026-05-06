@@ -39,18 +39,26 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function fetchUsers() {
-  const data = await parseResponse<BackendUser[]>(await fetch(`${API_BASE_URL}/users`));
+export async function fetchUsers(token?: string) {
+  const headers: HeadersInit = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const data = await parseResponse<BackendUser[]>(await fetch(`${API_BASE_URL}/users`, { headers }));
   return data.map(normalizeUser);
 }
 
-export async function updateUser(userId: number, payload: UserPayload) {
+export async function updateUser(userId: number, payload: UserPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendUser }>(
     await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );
@@ -58,13 +66,17 @@ export async function updateUser(userId: number, payload: UserPayload) {
   return normalizeUser(data.data);
 }
 
-export async function createUser(payload: UserPayload) {
+export async function createUser(payload: UserPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendUser }>(
     await fetch(`${API_BASE_URL}/users`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );
@@ -72,10 +84,15 @@ export async function createUser(payload: UserPayload) {
   return normalizeUser(data.data);
 }
 
-export async function deleteUser(userId: number) {
+export async function deleteUser(userId: number, token?: string) {
+  const headers: HeadersInit = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   return parseResponse<{ message: string }>(
     await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: "DELETE",
+      headers,
     }),
   );
 }

@@ -1,5 +1,4 @@
 import { PriorityBadge } from "./PriorityBadge";
-import { StatCard } from "./StatCard";
 import type { Task, TaskPriority } from "../types/tasks";
 
 type TaskListProps = {
@@ -8,6 +7,7 @@ type TaskListProps = {
   isLoading: boolean;
   onOpenCreateTask: () => void;
   onEditTask: (task: Task) => void;
+  onViewTask: (task: Task) => void;
 };
 
 const priorityRank: Record<TaskPriority, number> = {
@@ -16,125 +16,97 @@ const priorityRank: Record<TaskPriority, number> = {
   Low: 2,
 };
 
-const statusStyles: Record<Task["status"], string> = {
-  Completed: "bg-emerald-400/15 text-emerald-100 border-emerald-400/30",
-  "In Progress": "bg-sky-400/15 text-sky-100 border-sky-400/30",
-  Pending: "bg-slate-400/15 text-slate-100 border-slate-400/30",
+const statusClasses: Record<Task["status"], string> = {
+  Completed: "status-done",
+  "In Progress": "status-in_progress",
+  Pending: "status-pending",
 };
 
-export function TaskList({ tasks, error, isLoading, onOpenCreateTask, onEditTask }: TaskListProps) {
+export function TaskList({ tasks, error, isLoading, onOpenCreateTask, onEditTask, onViewTask }: TaskListProps) {
   const sortedTasks = [...tasks].sort((first, second) => {
     const priorityDiff = priorityRank[first.priority] - priorityRank[second.priority];
-
-    if (priorityDiff !== 0) {
-      return priorityDiff;
-    }
-
+    if (priorityDiff !== 0) return priorityDiff;
     return new Date(first.deadlineValue).getTime() - new Date(second.deadlineValue).getTime();
   });
 
   return (
     <section className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-3">
-        <StatCard
-          label="Upcoming deadlines"
-          value={tasks.filter((task) => task.status !== "Completed").length}
-          helper="Tasks still active in your current semester schedule"
-        />
-        <StatCard
-          label="This week's focus"
-          value={tasks.filter((task) => task.priority === "High").length}
-          helper="High-priority items to handle first"
-        />
-        <StatCard
-          label="Completed tasks"
-          value={tasks.filter((task) => task.status === "Completed").length}
-          helper="Finished work you can mark as done"
-        />
-      </div>
-
-      <div className="rounded-[2rem] border border-white/10 bg-white/5 p-5 shadow-xl shadow-slate-950/30 backdrop-blur sm:p-6">
-        <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="card">
+        <div className="flex flex-col gap-4 border-b border-accent/20 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-white">Task List</h2>
-            <p className="mt-1 text-sm text-slate-300">
-              Tasks are sorted by priority first, then by the nearest deadline.
+            <h2 className="text-2xl font-bold font-display text-text">Daftar Tugas</h2>
+            <p className="mt-1 text-sm text-text-light">
+              Tugas diurutkan berdasarkan prioritas dan tenggat waktu terdekat.
             </p>
           </div>
 
           <button
             type="button"
             onClick={onOpenCreateTask}
-            className="inline-flex items-center justify-center rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
+            className="btn-primary"
           >
-            + Add Task
+            + Tambah Tugas
           </button>
         </div>
 
-        {isLoading ? (
-          <div className="mt-5 rounded-3xl border border-white/10 bg-slate-900/70 p-6 text-sm text-slate-300">
-            Loading tasks from the backend...
+        {isLoading && <div className="mt-5 p-6 text-sm text-text-light">Memuat tugas dari database...</div>}
+        {!isLoading && error && <div className="mt-5 p-6 rounded-xl bg-red-50 text-sm text-red-600 border border-red-100">{error}</div>}
+        {!isLoading && !error && sortedTasks.length === 0 && (
+          <div className="mt-5 p-12 text-center border-2 border-dashed border-accent/30 rounded-xl">
+            <p className="text-text-light">Belum ada tugas yang ditambahkan.</p>
           </div>
-        ) : null}
+        )}
 
-        {!isLoading && error ? (
-          <div className="mt-5 rounded-3xl border border-rose-400/20 bg-rose-400/10 p-6 text-sm text-rose-100">
-            {error}
-          </div>
-        ) : null}
-
-        {!isLoading && !error && sortedTasks.length === 0 ? (
-          <div className="mt-5 rounded-3xl border border-white/10 bg-slate-900/70 p-6 text-sm text-slate-300">
-            No tasks found yet. Use the Add Task button to create your first task.
-          </div>
-        ) : null}
-
-        {!isLoading && !error ? (
+        {!isLoading && !error && (
           <div className="mt-5 grid gap-4">
             {sortedTasks.map((task) => (
               <article
                 key={task.id}
-                className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 transition hover:-translate-y-0.5 hover:border-cyan-300/30"
+                onClick={() => onViewTask(task)}
+                className="task-card border border-accent/10 cursor-pointer hover:shadow-medium transition-all"
               >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-3">
+                <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="space-y-3 flex-1">
                     <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="text-lg font-semibold text-white">{task.title}</h3>
+                      <h3 className="text-lg font-bold text-text font-display">{task.title}</h3>
                       <PriorityBadge priority={task.priority} />
                     </div>
 
-                    <p className="text-sm leading-6 text-slate-300">
-                      {task.description || "No description provided for this task yet."}
+                    <p className="text-sm leading-relaxed text-text-light line-clamp-2 max-w-2xl">
+                      {task.description || "Tidak ada deskripsi."}
                     </p>
 
-                    <div className="flex flex-wrap gap-3 text-xs text-slate-400">
-                      <span>Difficulty: {task.difficulty}/5</span>
-                      <span>Duration: {task.duration} hours</span>
-                      <span>Assignee: {task.assignedUserName ?? "Unassigned"}</span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-3">
-                      <button
-                        type="button"
-                        onClick={() => onEditTask(task)}
-                        className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10"
-                      >
-                        Edit Task
-                      </button>
+                    <div className="flex flex-wrap gap-4 text-[10px] font-bold uppercase tracking-wider text-text-light/60">
+                      <span className="flex items-center gap-1">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Kesulitan: {task.difficulty}/5
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Durasi: {task.duration} jam
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        PIC: {task.assignedUserName ?? "Belum ada"}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="grid gap-3 text-sm text-slate-200 sm:grid-cols-2 lg:min-w-[320px] lg:grid-cols-2">
+                  <div className="grid gap-6 sm:grid-cols-2 lg:min-w-[300px] border-l border-accent/10 pl-6">
                     <div>
-                      <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Deadline</p>
-                      <p className="mt-1 font-medium text-white">{task.deadline}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-text-light/50">Tenggat Waktu</p>
+                      <p className="mt-1 text-sm font-semibold text-text">{task.deadline}</p>
                     </div>
 
                     <div>
-                      <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Status</p>
-                      <span
-                        className={`mt-1 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[task.status]}`}
-                      >
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-text-light/50">Status</p>
+                      <span className={`mt-1 inline-block ${statusClasses[task.status]}`}>
                         {task.status}
                       </span>
                     </div>
@@ -143,7 +115,7 @@ export function TaskList({ tasks, error, isLoading, onOpenCreateTask, onEditTask
               </article>
             ))}
           </div>
-        ) : null}
+        )}
       </div>
     </section>
   );

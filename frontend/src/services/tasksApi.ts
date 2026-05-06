@@ -64,6 +64,7 @@ function normalizeTask(task: BackendTask): Task {
     difficulty: Number(task.difficulty),
     duration: Number(task.duration),
     assignedUserName: task.assigned_user_name,
+    assignedUserId: task.assigned_user_id,
   };
 }
 
@@ -84,18 +85,26 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function fetchTasks() {
-  const data = await parseResponse<BackendTask[]>(await fetch(`${API_BASE_URL}/tasks`));
+export async function fetchTasks(token?: string) {
+  const headers: HeadersInit = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const data = await parseResponse<BackendTask[]>(await fetch(`${API_BASE_URL}/tasks`, { headers }));
   return data.map(normalizeTask);
 }
 
-export async function createTask(payload: CreateTaskPayload) {
+export async function createTask(payload: CreateTaskPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendTask }>(
     await fetch(`${API_BASE_URL}/tasks`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );
@@ -103,13 +112,17 @@ export async function createTask(payload: CreateTaskPayload) {
   return normalizeTask(data.data);
 }
 
-export async function updateTask(taskId: number, payload: UpdateTaskPayload) {
+export async function updateTask(taskId: number, payload: UpdateTaskPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendTask }>(
     await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );

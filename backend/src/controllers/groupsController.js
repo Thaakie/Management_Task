@@ -8,8 +8,25 @@ function validateGroupInput(body) {
   }
 }
 
+// Get groups for current user (data isolation)
 async function getAllGroups(req, res) {
-  const result = await pool.query("SELECT * FROM groups ORDER BY id ASC");
+  // For backward compatibility: if no auth, return all groups
+  if (!req.user) {
+    const result = await pool.query("SELECT * FROM groups ORDER BY id ASC");
+    return res.json(result.rows);
+  }
+
+  // Data isolation: user can only see groups they own or are members of
+  const result = await pool.query(
+    `SELECT DISTINCT g.* 
+     FROM groups g
+     LEFT JOIN users u ON u.group_id = g.id
+     WHERE g.owner_id = $1 
+        OR u.auth_user_id = $1
+     ORDER BY g.id ASC`,
+    [req.user.id],
+  );
+
   res.json(result.rows);
 }
 
@@ -27,16 +44,20 @@ async function createGroup(req, res) {
   validateGroupInput(req.body);
 
   const { name, description = null } = req.body;
+
+  // Get owner_id from authenticated user or null for backward compatibility
+  const ownerId = req.user ? req.user.id : null;
+
   const result = await pool.query(
-    `INSERT INTO groups (name, description)
-    VALUES ($1, $2)
+    `INSERT INTO groups (name, description, owner_id)
+    VALUES ($1, $2, $3)
     RETURNING *`,
-    [name, description]
+    [name, description, ownerId],
   );
 
   res.status(201).json({
     message: "Group created successfully",
-    data: result.rows[0]
+    data: result.rows[0],
   });
 }
 
@@ -48,10 +69,11 @@ async function updateGroup(req, res) {
     `UPDATE groups
     SET
       name = $1,
-      description = $2
+      description = $2,
+      updated_at = CURRENT_TIMESTAMP
     WHERE id = $3
     RETURNING *`,
-    [name, description, req.params.id]
+    [name, description, req.params.id],
   );
 
   if (result.rowCount === 0) {
@@ -60,7 +82,7 @@ async function updateGroup(req, res) {
 
   return res.json({
     message: "Group updated successfully",
-    data: result.rows[0]
+    data: result.rows[0],
   });
 }
 
@@ -79,5 +101,5 @@ module.exports = {
   getGroupById,
   createGroup,
   updateGroup,
-  deleteGroup
+  deleteGroup,
 };

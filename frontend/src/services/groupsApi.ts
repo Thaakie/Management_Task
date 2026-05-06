@@ -38,18 +38,26 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function fetchGroups() {
-  const data = await parseResponse<BackendGroup[]>(await fetch(`${API_BASE_URL}/groups`));
+export async function fetchGroups(token?: string) {
+  const headers: HeadersInit = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const data = await parseResponse<BackendGroup[]>(await fetch(`${API_BASE_URL}/groups`, { headers }));
   return data.map(normalizeGroup);
 }
 
-export async function createGroup(payload: GroupPayload) {
+export async function createGroup(payload: GroupPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendGroup }>(
     await fetch(`${API_BASE_URL}/groups`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );
@@ -57,13 +65,17 @@ export async function createGroup(payload: GroupPayload) {
   return normalizeGroup(data.data);
 }
 
-export async function updateGroup(groupId: number, payload: GroupPayload) {
+export async function updateGroup(groupId: number, payload: GroupPayload, token?: string) {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const data = await parseResponse<{ data: BackendGroup }>(
     await fetch(`${API_BASE_URL}/groups/${groupId}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(payload),
     }),
   );
@@ -71,10 +83,15 @@ export async function updateGroup(groupId: number, payload: GroupPayload) {
   return normalizeGroup(data.data);
 }
 
-export async function deleteGroup(groupId: number) {
+export async function deleteGroup(groupId: number, token?: string) {
+  const headers: HeadersInit = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   return parseResponse<{ message: string }>(
     await fetch(`${API_BASE_URL}/groups/${groupId}`, {
       method: "DELETE",
+      headers,
     }),
   );
 }

@@ -5,13 +5,13 @@ export function buildCompletedVsPendingData(tasks: Task[]) {
   const pending = tasks.length - completed;
 
   return {
-    labels: ["Completed", "Pending"],
+    labels: ["Selesai", "Belum Selesai"],
     datasets: [
       {
         data: [completed, pending],
-        backgroundColor: ["#34d399", "#38bdf8"],
-        borderColor: ["#10b981", "#0ea5e9"],
-        borderWidth: 1,
+        backgroundColor: ["#546B41", "#DCCCAC"],
+        borderColor: ["#3D4F2F", "#C4B896"],
+        borderWidth: 2,
       },
     ],
   };
@@ -25,10 +25,10 @@ export function buildStatusData(tasks: Task[]) {
     labels,
     datasets: [
       {
-        label: "Tasks",
+        label: "Jumlah Tugas",
         data: counts,
-        backgroundColor: ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399"],
-        borderRadius: 14,
+        backgroundColor: ["#DCCCAC", "#99AD7A", "#546B41"],
+        borderRadius: 8,
       },
     ],
   };
@@ -36,18 +36,19 @@ export function buildStatusData(tasks: Task[]) {
 
 export function buildWeeklyProductivityData() {
   return {
-    labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    labels: ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"],
     datasets: [
       {
-        label: "Completed Tasks",
+        label: "Tugas Selesai",
         data: [1, 2, 2, 3, 4, 2, 1],
-        borderColor: "#67e8f9",
-        backgroundColor: "rgba(103, 232, 249, 0.18)",
+        borderColor: "#546B41",
+        backgroundColor: "rgba(84, 107, 65, 0.1)",
         fill: true,
-        tension: 0.35,
-        pointBackgroundColor: "#22d3ee",
-        pointBorderColor: "#cffafe",
-        pointRadius: 4,
+        tension: 0.4,
+        pointBackgroundColor: "#546B41",
+        pointBorderColor: "#FFF8EC",
+        pointRadius: 6,
+        pointHoverRadius: 8,
       },
     ],
   };

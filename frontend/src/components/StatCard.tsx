@@ -6,10 +6,10 @@ type StatCardProps = {
 
 export function StatCard({ label, value, helper }: StatCardProps) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur">
-      <p className="text-sm text-slate-400">{label}</p>
-      <p className="mt-3 text-3xl font-bold text-white">{value}</p>
-      <p className="mt-2 text-sm text-slate-300">{helper}</p>
+    <div className="stat-card">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-text-light/60">{label}</p>
+      <p className="mt-3 text-4xl font-black text-text font-display leading-tight">{value}</p>
+      <p className="mt-2 text-xs text-text-light leading-relaxed">{helper}</p>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { BackendTaskStatus, CreateTaskPayload, Task } from "../types/tasks";
+import type { User } from "../types/users";
 
 type TaskFormModalProps = {
   isOpen: boolean;
   isSubmitting: boolean;
   mode: "create" | "edit";
   initialTask?: Task | null;
+  users: User[];
   onClose: () => void;
   onSubmit: (payload: CreateTaskPayload) => Promise<void>;
 };
@@ -17,6 +19,7 @@ const initialFormState: CreateTaskPayload = {
   difficulty: 3,
   duration: 2,
   status: "pending",
+  assigned_user_id: null,
 };
 
 function toLocalDateTimeValue(dateString: string) {
@@ -26,33 +29,17 @@ function toLocalDateTimeValue(dateString: string) {
 }
 
 function mapTaskStatusToBackend(status: Task["status"]): BackendTaskStatus {
-  if (status === "Completed") {
-    return "done";
-  }
-
-  if (status === "In Progress") {
-    return "in_progress";
-  }
-
+  if (status === "Completed") return "done";
+  if (status === "In Progress") return "in_progress";
   return "pending";
 }
 
-export function TaskFormModal({
-  isOpen,
-  isSubmitting,
-  mode,
-  initialTask,
-  onClose,
-  onSubmit,
-}: TaskFormModalProps) {
+export function TaskFormModal({ isOpen, isSubmitting, mode, initialTask, users, onClose, onSubmit }: TaskFormModalProps) {
   const [formData, setFormData] = useState<CreateTaskPayload>(initialFormState);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
+    if (!isOpen) return;
     if (mode === "edit" && initialTask) {
       setFormData({
         title: initialTask.title,
@@ -61,179 +48,138 @@ export function TaskFormModal({
         difficulty: initialTask.difficulty,
         duration: initialTask.duration,
         status: mapTaskStatusToBackend(initialTask.status),
+        assigned_user_id: initialTask.assignedUserId ?? null,
+        group_id: initialTask.groupId ?? null,
       });
-      return;
+    } else {
+      setFormData(initialFormState);
     }
-
-    setFormData(initialFormState);
   }, [initialTask, isOpen, mode]);
 
-  if (!isOpen) {
-    return null;
-  }
-
-  function handleTextChange(field: "title" | "description" | "deadline", value: string) {
-    setFormData((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
-  function handleNumberChange(field: "difficulty" | "duration", value: number) {
-    setFormData((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
-  function handleStatusChange(status: BackendTaskStatus) {
-    setFormData((current) => ({
-      ...current,
-      status,
-    }));
-  }
+  if (!isOpen) return null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-
     if (!formData.deadline) {
-      setError("Please choose a deadline.");
+      setError("Silakan pilih tenggat waktu.");
       return;
     }
-
     try {
-      await onSubmit({
-        ...formData,
-        deadline: new Date(formData.deadline).toISOString(),
-      });
+      await onSubmit({ ...formData, deadline: new Date(formData.deadline).toISOString() });
       setFormData(initialFormState);
       onClose();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Failed to create task");
+      setError(submitError instanceof Error ? submitError.message : "Gagal menyimpan tugas");
     }
   }
 
-  function handleClose() {
-    setError("");
-    onClose();
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 py-6 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-[2rem] border border-white/10 bg-slate-900 p-6 shadow-2xl shadow-slate-950/50 sm:p-7">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-white">{mode === "create" ? "Create Task" : "Edit Task"}</h2>
-            <p className="mt-1 text-sm text-slate-300">
-              {mode === "create"
-                ? "This form sends data directly to the Express backend."
-                : "Update the task details and save the changes back to the backend."}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            className="rounded-full border border-white/15 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/10"
-          >
-            Close
-          </button>
+    <div className="modal-overlay">
+      <div className="modal-content max-w-2xl">
+        <div className="modal-header">
+          <h2 className="text-2xl font-bold font-display text-text">{mode === "create" ? "Tambah Tugas" : "Edit Tugas"}</h2>
         </div>
 
-        <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>
-          <label className="sm:col-span-2">
-            <span className="mb-2 block text-sm font-medium text-slate-200">Title</span>
-            <input
-              required
-              type="text"
-              value={formData.title}
-              onChange={(event) => handleTextChange("title", event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500"
-              placeholder="Finish database report"
-            />
-          </label>
-
-          <label className="sm:col-span-2">
-            <span className="mb-2 block text-sm font-medium text-slate-200">Description</span>
-            <textarea
-              rows={4}
-              value={formData.description}
-              onChange={(event) => handleTextChange("description", event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500"
-              placeholder="Add short details for the task"
-            />
-          </label>
-
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Deadline</span>
-            <input
-              required
-              type="datetime-local"
-              value={formData.deadline}
-              onChange={(event) => handleTextChange("deadline", event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white"
-            />
-          </label>
-
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Status</span>
-            <select
-              value={formData.status}
-              onChange={(event) => handleStatusChange(event.target.value as BackendTaskStatus)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white"
-            >
-              <option value="pending">Pending</option>
-              <option value="in_progress">In Progress</option>
-              <option value="done">Done</option>
-            </select>
-          </label>
-
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Difficulty</span>
-            <input
-              required
-              min="1"
-              max="5"
-              type="number"
-              value={formData.difficulty}
-              onChange={(event) => handleNumberChange("difficulty", Number(event.target.value))}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white"
-            />
-          </label>
-
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Duration (hours)</span>
-            <input
-              required
-              min="1"
-              type="number"
-              value={formData.duration}
-              onChange={(event) => handleNumberChange("duration", Number(event.target.value))}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white"
-            />
-          </label>
-
-          {error ? (
-            <div className="sm:col-span-2 rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
-              {error}
+        <form className="modal-body space-y-6" onSubmit={handleSubmit}>
+          <div className="space-y-4">
+            <div>
+              <label className="input-label">Judul Tugas</label>
+              <input
+                required
+                type="text"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                className="input"
+                placeholder="Contoh: Laporan Basis Data"
+              />
             </div>
-          ) : null}
 
-          <div className="sm:col-span-2 flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {isSubmitting ? "Saving..." : mode === "create" ? "Save Task" : "Update Task"}
+            <div>
+              <label className="input-label">Deskripsi</label>
+              <textarea
+                rows={3}
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                className="input"
+                placeholder="Tambahkan detail tugas..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="input-label">Tenggat Waktu</label>
+                <input
+                  required
+                  type="datetime-local"
+                  value={formData.deadline}
+                  onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="input-label">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value as BackendTaskStatus })}
+                  className="input"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="done">Selesai</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="input-label">Kesulitan (1-5)</label>
+                <input
+                  required
+                  min="1"
+                  max="5"
+                  type="number"
+                  value={formData.difficulty}
+                  onChange={(e) => setFormData({ ...formData, difficulty: Number(e.target.value) })}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="input-label">Estimasi Durasi (Jam)</label>
+                <input
+                  required
+                  min="1"
+                  type="number"
+                  value={formData.duration}
+                  onChange={(e) => setFormData({ ...formData, duration: Number(e.target.value) })}
+                  className="input"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="input-label">Tugaskan Ke (Anggota)</label>
+              <select
+                value={formData.assigned_user_id ?? ""}
+                onChange={(e) => setFormData({ ...formData, assigned_user_id: e.target.value ? Number(e.target.value) : null })}
+                className="input"
+              >
+                <option value="">-- Tanpa Penugasan --</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {error && <div className="p-3 rounded-xl bg-red-50 text-xs text-red-600 border border-red-100">{error}</div>}
+
+          <div className="modal-footer pt-4 border-t border-accent/10">
+            <button type="button" onClick={onClose} className="btn-ghost">Batal</button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting ? "Menyimpan..." : mode === "create" ? "Simpan Tugas" : "Update Tugas"}
             </button>
           </div>
         </form>

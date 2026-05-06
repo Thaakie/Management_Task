@@ -34,7 +34,7 @@ function attachPriority(task) {
   return {
     ...task,
     priority_score: priority.score,
-    priority_label: priority.label
+    priority_label: priority.label,
   };
 }
 
@@ -48,14 +48,36 @@ function sortTasksByPriority(tasks) {
   });
 }
 
+// Get tasks for current user (data isolation)
 async function getAllTasks(req, res) {
+  // For backward compatibility: if no auth, return all tasks
+  if (!req.user) {
+    const result = await pool.query(
+      `SELECT
+        t.*,
+        u.name AS assigned_user_name
+      FROM tasks t
+      LEFT JOIN users u ON u.id = t.assigned_user_id
+      ORDER BY t.deadline ASC`,
+    );
+
+    const tasks = sortTasksByPriority(result.rows.map(attachPriority));
+    return res.json(tasks);
+  }
+
+  // Data isolation: user can only see their own tasks or tasks in their groups
   const result = await pool.query(
-    `SELECT
+    `SELECT DISTINCT
       t.*,
       u.name AS assigned_user_name
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
-    ORDER BY t.deadline ASC`
+    LEFT JOIN users current_user ON current_user.auth_user_id = $1
+    WHERE t.created_by = $1 
+       OR u.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1)
+       OR t.assigned_user_id IN (SELECT id FROM users WHERE auth_user_id = $1)
+    ORDER BY t.deadline ASC`,
+    [req.user.id],
   );
 
   const tasks = sortTasksByPriority(result.rows.map(attachPriority));
@@ -70,7 +92,7 @@ async function getTaskById(req, res) {
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
     WHERE t.id = $1`,
-    [req.params.id]
+    [req.params.id],
   );
 
   if (result.rowCount === 0) {
@@ -83,42 +105,29 @@ async function getTaskById(req, res) {
 async function createTask(req, res) {
   validateTaskInput(req.body);
 
-  const {
-    title,
-    description = null,
-    deadline,
-    difficulty,
-    duration,
-    status = "pending",
-    assigned_user_id = null
-  } = req.body;
+  const { title, description = null, deadline, difficulty, duration, status = "pending", assigned_user_id = null, group_id = null } = req.body;
+
+  // Get created_by from authenticated user or null for backward compatibility
+  const createdBy = req.user ? req.user.id : null;
 
   const result = await pool.query(
     `INSERT INTO tasks
-      (title, description, deadline, difficulty, duration, status, assigned_user_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+      (title, description, deadline, difficulty, duration, status, assigned_user_id, group_id, created_by)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
     RETURNING *`,
-    [title, description, deadline, difficulty, duration, status, assigned_user_id]
+    [title, description, deadline, difficulty, duration, status, assigned_user_id, group_id, createdBy],
   );
 
   res.status(201).json({
     message: "Task created successfully",
-    data: attachPriority(result.rows[0])
+    data: attachPriority(result.rows[0]),
   });
 }
 
 async function updateTask(req, res) {
   validateTaskInput(req.body);
 
-  const {
-    title,
-    description = null,
-    deadline,
-    difficulty,
-    duration,
-    status = "pending",
-    assigned_user_id = null
-  } = req.body;
+  const { title, description = null, deadline, difficulty, duration, status = "pending", assigned_user_id = null, group_id = null } = req.body;
 
   const result = await pool.query(
     `UPDATE tasks
@@ -130,10 +139,11 @@ async function updateTask(req, res) {
       duration = $5,
       status = $6,
       assigned_user_id = $7,
+      group_id = $8,
       updated_at = CURRENT_TIMESTAMP
-    WHERE id = $8
+    WHERE id = $9
     RETURNING *`,
-    [title, description, deadline, difficulty, duration, status, assigned_user_id, req.params.id]
+    [title, description, deadline, difficulty, duration, status, assigned_user_id, group_id, req.params.id],
   );
 
   if (result.rowCount === 0) {
@@ -142,7 +152,7 @@ async function updateTask(req, res) {
 
   return res.json({
     message: "Task updated successfully",
-    data: attachPriority(result.rows[0])
+    data: attachPriority(result.rows[0]),
   });
 }
 
@@ -161,5 +171,5 @@ module.exports = {
   getTaskById,
   createTask,
   updateTask,
-  deleteTask
+  deleteTask,
 };

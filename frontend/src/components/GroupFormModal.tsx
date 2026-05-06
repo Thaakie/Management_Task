@@ -20,36 +20,22 @@ export function GroupFormModal({ isOpen, isSubmitting, mode, initialGroup, onClo
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
+    if (!isOpen) return;
     if (mode === "edit" && initialGroup) {
       setFormData({
         name: initialGroup.name,
         description: initialGroup.description ?? "",
       });
-      return;
+    } else {
+      setFormData(emptyGroup);
     }
-
-    setFormData(emptyGroup);
   }, [initialGroup, isOpen, mode]);
 
-  if (!isOpen) {
-    return null;
-  }
-
-  function handleChange(field: keyof GroupPayload, value: string) {
-    setFormData((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
+  if (!isOpen) return null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-
     try {
       await onSubmit({
         name: formData.name.trim(),
@@ -62,57 +48,45 @@ export function GroupFormModal({ isOpen, isSubmitting, mode, initialGroup, onClo
     }
   }
 
-  function handleClose() {
-    setError("");
-    onClose();
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 py-6 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-[2rem] border border-white/10 bg-slate-900 p-6 shadow-2xl shadow-slate-950/50 sm:p-7">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-white">{mode === "create" ? "Buat Kelompok" : "Edit Kelompok"}</h2>
-            <p className="mt-1 text-sm text-slate-300">Atur pekerjaan akademik ke dalam kelompok proyek or kelas.</p>
-          </div>
-
-          <button type="button" onClick={handleClose} className="rounded-full border border-white/15 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/10">
-            Tutup
-          </button>
+    <div className="modal-overlay">
+      <div className="modal-content">
+        <div className="modal-header">
+          <h2 className="text-2xl font-bold font-display text-text">{mode === "create" ? "Buat Kelompok" : "Edit Kelompok"}</h2>
         </div>
 
-        <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Nama Kelompok</span>
-            <input
-              required
-              type="text"
-              value={formData.name}
-              onChange={(event) => handleChange("name", event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500"
-              placeholder="Tim Pemrograman Web"
-            />
-          </label>
+        <form className="modal-body space-y-6" onSubmit={handleSubmit}>
+          <div className="space-y-4">
+            <div>
+              <label className="input-label">Nama Kelompok</label>
+              <input
+                required
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="input"
+                placeholder="Tim Pemrograman Web"
+              />
+            </div>
 
-          <label>
-            <span className="mb-2 block text-sm font-medium text-slate-200">Deskripsi</span>
-            <textarea
-              rows={4}
-              value={formData.description}
-              onChange={(event) => handleChange("description", event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500"
-              placeholder="Deskripsi singkat tentang kelompok"
-            />
-          </label>
+            <div>
+              <label className="input-label">Deskripsi</label>
+              <textarea
+                rows={4}
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                className="input"
+                placeholder="Deskripsi singkat tentang kelompok"
+              />
+            </div>
+          </div>
 
-          {error ? <div className="rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</div> : null}
+          {error && <div className="p-3 rounded-xl bg-red-50 text-xs text-red-600 border border-red-100">{error}</div>}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={handleClose} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10">
-              Batal
-            </button>
-            <button type="submit" disabled={isSubmitting} className="rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-70">
-              {isSubmitting ? "Menyimpan..." : mode === "create" ? "Simpan Kelompok" : "Perbarui Kelompok"}
+          <div className="modal-footer pt-4 border-t border-accent/10">
+            <button type="button" onClick={onClose} className="btn-ghost">Batal</button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting ? "Menyimpan..." : mode === "create" ? "Simpan Kelompok" : "Update Kelompok"}
             </button>
           </div>
         </form>

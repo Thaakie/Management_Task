@@ -10,14 +10,34 @@ function validateUserInput(body) {
   }
 }
 
+// Get users for current user (data isolation)
 async function getAllUsers(req, res) {
+  // For backward compatibility: if no auth, return all users
+  if (!req.user) {
+    const result = await pool.query(
+      `SELECT
+        u.*,
+        g.name AS group_name
+      FROM users u
+      LEFT JOIN groups g ON g.id = u.group_id
+      ORDER BY u.id ASC`,
+    );
+
+    return res.json(result.rows);
+  }
+
+  // Data isolation: user can only see users in their groups or created by them
   const result = await pool.query(
-    `SELECT
+    `SELECT DISTINCT
       u.*,
       g.name AS group_name
     FROM users u
     LEFT JOIN groups g ON g.id = u.group_id
-    ORDER BY u.id ASC`
+    WHERE u.created_by = $1 
+       OR u.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1)
+       OR u.auth_user_id = $1
+    ORDER BY u.id ASC`,
+    [req.user.id],
   );
 
   res.json(result.rows);
@@ -31,7 +51,7 @@ async function getUserById(req, res) {
     FROM users u
     LEFT JOIN groups g ON g.id = u.group_id
     WHERE u.id = $1`,
-    [req.params.id]
+    [req.params.id],
   );
 
   if (result.rowCount === 0) {
@@ -45,16 +65,20 @@ async function createUser(req, res) {
   validateUserInput(req.body);
 
   const { name, email, group_id = null } = req.body;
+
+  // Get created_by from authenticated user or null for backward compatibility
+  const createdBy = req.user ? req.user.id : null;
+
   const result = await pool.query(
-    `INSERT INTO users (name, email, group_id)
-    VALUES ($1, $2, $3)
+    `INSERT INTO users (name, email, group_id, created_by)
+    VALUES ($1, $2, $3, $4)
     RETURNING *`,
-    [name, email, group_id]
+    [name, email, group_id, createdBy],
   );
 
   res.status(201).json({
     message: "User created successfully",
-    data: result.rows[0]
+    data: result.rows[0],
   });
 }
 
@@ -71,7 +95,7 @@ async function updateUser(req, res) {
       updated_at = CURRENT_TIMESTAMP
     WHERE id = $4
     RETURNING *`,
-    [name, email, group_id, req.params.id]
+    [name, email, group_id, req.params.id],
   );
 
   if (result.rowCount === 0) {
@@ -80,7 +104,7 @@ async function updateUser(req, res) {
 
   return res.json({
     message: "User updated successfully",
-    data: result.rows[0]
+    data: result.rows[0],
   });
 }
 
@@ -99,5 +123,5 @@ module.exports = {
   getUserById,
   createUser,
   updateUser,
-  deleteUser
+  deleteUser,
 };
