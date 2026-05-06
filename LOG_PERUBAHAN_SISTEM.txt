@@ -1,0 +1,51 @@
+================================================================================
+LOG PERUBAHAN SISTEM - MANAJEMEN TUGAS AKADEMIK (THA'AKIE)
+================================================================================
+Tanggal: 06 Mei 2026
+Waktu  : 14:18 WIB
+
+--------------------------------------------------------------------------------
+1. ARSITEKTUR & NAVIGASI (ROUTING)
+--------------------------------------------------------------------------------
+- Implementasi 'react-router-dom' untuk manajemen halaman berbasis URL.
+- Struktur rute: '/' (Tugas), '/dashboard', '/groups', '/login', '/register'.
+- Dukungan Deep Linking: Pengguna dapat me-refresh halaman tanpa kehilangan posisi.
+- Perbaikan Bug Wildcard (/*): Memastikan sub-rute terdeteksi dengan benar.
+
+--------------------------------------------------------------------------------
+2. OTENTIKASI & KEAMANAN
+--------------------------------------------------------------------------------
+- Pemisahan komponen AuthForm menjadi 'LoginForm.tsx' dan 'RegisterForm.tsx'.
+- Implementasi JWT (JSON Web Token) untuk otentikasi API yang lebih aman.
+- Session Management: Menggunakan window.location.href untuk re-inisialisasi state yang stabil pasca login.
+
+--------------------------------------------------------------------------------
+3. MANAJEMEN KELOMPOK (UPGRADE BESAR)
+--------------------------------------------------------------------------------
+- Database: Penambahan kolom 'group_id' pada tabel 'tasks' untuk relasi kelompok.
+- Perubahan Skema: Update otomatis melalui 'initDb.js'.
+- Fitur "Tugas Per Orang":
+  * Setiap anggota di tab Kelompok memiliki daftar tugas personal.
+  * Tombol '+ TUGAS' langsung di samping nama anggota (Pre-filled ID & Group).
+  * Visualisasi status tugas (Warna: Hijau=Selesai, Biru=Proses).
+
+--------------------------------------------------------------------------------
+4. ANTARMUKA PENGGUNA (UI/UX)
+--------------------------------------------------------------------------------
+- Task Detail Modal (Popup Detail):
+  * Fitur "Liat Detail" saat mengklik kartu tugas.
+  * Menampilkan deskripsi lengkap, deadline, pic, dan level kesulitan.
+- Global Branding: Integrasi Font 'Cause' secara menyeluruh via Tailwind & index.css.
+- Micro-animations: Hover effects pada kartu tugas dan kelompok untuk kesan premium.
+
+--------------------------------------------------------------------------------
+5. PERBAIKAN BUG & OPTIMASI
+--------------------------------------------------------------------------------
+- Fix: Navigasi macet saat pindah tab (Solved via Routes Wildcard).
+- Fix: Data tugas tidak muncul di tab kelompok (Solved via API mapping & normalization).
+- Optimasi: Penambahan stat-cards khusus untuk tab Kelompok.
+
+================================================================================
+Dicatat oleh: GGWEH
+Status: Stabil & Siap Digunakan
+================================================================================

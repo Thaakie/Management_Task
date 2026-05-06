@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useToast } from "../ToastContext";
 import { exportGroupPDF } from "../services/pdfApi";
 import type { Group } from "../types/groups";
 import type { User } from "../types/users";
@@ -23,6 +24,7 @@ type GroupManagementProps = {
 };
 
 export function GroupManagement({ groups, users, tasks, token, error, isLoading, isAssigningUsers, onOpenCreateGroup, onOpenCreateUser, onEditGroup, onDeleteGroup, onAssignUserToGroup, onRemoveUserFromGroup, onAddTaskToUser, onViewTask }: GroupManagementProps) {
+  const { addToast } = useToast();
   const [selectedUsersByGroup, setSelectedUsersByGroup] = useState<Record<number, string>>({});
 
   function updateSelectedUser(groupId: number, userId: string) {
@@ -48,8 +50,9 @@ export function GroupManagement({ groups, users, tasks, token, error, isLoading,
     if (!token) return;
     try {
       await exportGroupPDF(group.id, group.name, token);
+      addToast(`PDF Kelompok "${group.name}" berhasil diekspor!`, "success");
     } catch (err) {
-      alert("Gagal mengekspor PDF Kelompok");
+      addToast("Gagal mengekspor PDF Kelompok", "error");
     }
   }
 

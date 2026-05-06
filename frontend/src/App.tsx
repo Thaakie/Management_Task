@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useToast } from "./ToastContext";
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { TaskFormModal } from "./components/TaskFormModal";
 import { TaskDetailModal } from "./components/TaskDetailModal";
@@ -67,12 +68,11 @@ function App() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [userModalMode, setUserModalMode] = useState<"create" | "edit">("create");
+  const { addToast } = useToast();
 
   // Determine active page from URL
-  const activePage: Page = 
-    location.pathname === "/dashboard" ? "dashboard" : 
-    location.pathname === "/groups" ? "groups" : "tasks";
-    
+  const activePage: Page = location.pathname === "/dashboard" ? "dashboard" : location.pathname === "/groups" ? "groups" : "tasks";
+
   const copy = pageCopy[activePage];
 
   useEffect(() => {
@@ -97,10 +97,7 @@ function App() {
   async function loadGroups() {
     try {
       setGroupError("");
-      const [nextGroups, nextUsers] = await Promise.all([
-        fetchGroups(token || undefined),
-        fetchUsers(token || undefined)
-      ]);
+      const [nextGroups, nextUsers] = await Promise.all([fetchGroups(token || undefined), fetchUsers(token || undefined)]);
       setGroups(nextGroups);
       setUsers(nextUsers);
     } catch (loadError) {
@@ -126,10 +123,7 @@ function App() {
   }
 
   async function refreshGroups() {
-    const [refreshedGroups, refreshedUsers] = await Promise.all([
-      fetchGroups(token || undefined),
-      fetchUsers(token || undefined)
-    ]);
+    const [refreshedGroups, refreshedUsers] = await Promise.all([fetchGroups(token || undefined), fetchUsers(token || undefined)]);
     setGroups(refreshedGroups);
     setUsers(refreshedUsers);
   }
@@ -143,6 +137,7 @@ function App() {
         await createTask(payload, token || undefined);
       }
       await refreshTasks();
+      addToast(taskModalMode === "edit" ? "Tugas berhasil diperbarui!" : "Tugas baru berhasil dibuat!", "success");
       setTaskError("");
       setSelectedTask(null);
       setIsTaskModalOpen(false);
@@ -160,6 +155,7 @@ function App() {
         await createGroup(payload, token || undefined);
       }
       await refreshGroups();
+      addToast(groupModalMode === "edit" ? "Kelompok berhasil diperbarui!" : "Kelompok baru berhasil dibuat!", "success");
       setGroupError("");
       setSelectedGroup(null);
       setIsGroupModalOpen(false);
@@ -195,11 +191,15 @@ function App() {
   async function handleAssignUserToGroup(user: User, group: Group) {
     setIsUserAssignmentSubmitting(true);
     try {
-      await updateUser(user.id, {
-        name: user.name,
-        email: user.email,
-        group_id: group.id,
-      }, token || undefined);
+      await updateUser(
+        user.id,
+        {
+          name: user.name,
+          email: user.email,
+          group_id: group.id,
+        },
+        token || undefined,
+      );
       await refreshGroups();
       setGroupError("");
     } finally {
@@ -210,11 +210,15 @@ function App() {
   async function handleRemoveUserFromGroup(user: User) {
     setIsUserAssignmentSubmitting(true);
     try {
-      await updateUser(user.id, {
-        name: user.name,
-        email: user.email,
-        group_id: null,
-      }, token || undefined);
+      await updateUser(
+        user.id,
+        {
+          name: user.name,
+          email: user.email,
+          group_id: null,
+        },
+        token || undefined,
+      );
       await refreshGroups();
       setGroupError("");
     } finally {
@@ -227,11 +231,13 @@ function App() {
     try {
       if (activePage === "tasks") {
         await exportTasksPDF(token);
+        addToast("PDF exported successfully!", "success");
       } else if (activePage === "dashboard") {
         await exportDashboardPDF(token);
+        addToast("PDF exported successfully!", "success");
       }
     } catch (err) {
-      alert("Gagal mengekspor PDF");
+      addToast("Gagal mengekspor PDF.", "error");
     }
   }
 
@@ -239,9 +245,9 @@ function App() {
     <Routes>
       <Route path="/login" element={!token ? <LoginForm onLoginSuccess={handleLoginSuccess} /> : <Navigate to="/" />} />
       <Route path="/register" element={!token ? <RegisterForm onLoginSuccess={handleLoginSuccess} /> : <Navigate to="/" />} />
-      
-      <Route 
-        path="/*" 
+
+      <Route
+        path="/*"
         element={
           token ? (
             <div className="min-h-screen bg-background text-text">
@@ -250,21 +256,15 @@ function App() {
                   <div className="grid gap-8 px-6 py-8 sm:px-8 lg:grid-cols-[1.35fr_0.85fr] lg:px-10">
                     <div className="space-y-5">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-                          {copy.eyebrow}
-                        </span>
-                        <button onClick={handleLogout} className="text-xs font-medium text-text-light hover:text-primary transition-colors">
+                        <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">{copy.eyebrow}</span>
+                        <button onClick={handleLogout} className="bg-red-50 text-red p-2 rounded-full text-xs font-medium text-text-light hover:text-primary transition-colors">
                           Keluar
                         </button>
                       </div>
 
                       <div className="space-y-3">
-                        <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight text-text sm:text-4xl lg:text-5xl font-display">
-                          {copy.title}
-                        </h1>
-                        <p className="max-w-2xl text-sm leading-7 text-text-light sm:text-base">
-                          {copy.description}
-                        </p>
+                        <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight text-text sm:text-4xl lg:text-5xl font-display">{copy.title}</h1>
+                        <p className="max-w-2xl text-sm leading-7 text-text-light sm:text-base">{copy.description}</p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
@@ -277,21 +277,16 @@ function App() {
                                 key={page}
                                 type="button"
                                 onClick={() => navigate(path)}
-                                className={`rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 ${
-                                  isActive ? "bg-primary text-white shadow-soft" : "text-text-light hover:text-primary hover:bg-white/50"
-                                }`}
+                                className={`rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 ${isActive ? "bg-primary text-white shadow-soft" : "text-text-light hover:text-primary hover:bg-white/50"}`}
                               >
-                                {page === "tasks" ? "Tugas" : page === "dashboard" ? "Dasbor" : "Kelompok"}
+                                {page === "tasks" ? "Tugas" : page === "dashboard" ? "Dashboard" : "Kelompok"}
                               </button>
                             );
                           })}
                         </div>
-                        
+
                         {(activePage === "tasks" || activePage === "dashboard") && (
-                          <button 
-                            onClick={handleExportPDF}
-                            className="btn-outline py-2 px-4 text-xs flex items-center gap-2"
-                          >
+                          <button onClick={handleExportPDF} className="btn-outline py-2 px-4 text-xs flex items-center gap-2">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
@@ -349,82 +344,86 @@ function App() {
 
                 <main className="mt-8 flex-1">
                   <Routes>
-                    <Route index element={
-                      <TaskList 
-                        tasks={tasks} 
-                        error={taskError} 
-                        isLoading={isTasksLoading} 
-                        onOpenCreateTask={() => {
-                          setTaskModalMode("create");
-                          setSelectedTask(null);
-                          setIsTaskModalOpen(true);
-                        }} 
-                        onEditTask={(task) => {
-                          setTaskModalMode("edit");
-                          setSelectedTask(task);
-                          setIsTaskModalOpen(true);
-                        }} 
-                        onViewTask={(task) => {
-                          setViewedTask(task);
-                          setIsDetailModalOpen(true);
-                        }}
-                      />
-                    } />
-                    <Route path="dashboard" element={
-                      <Dashboard tasks={tasks} error={taskError} isLoading={isTasksLoading} />
-                    } />
-                    <Route path="groups" element={
-                      <GroupManagement
-                        groups={groups}
-                        users={users}
-                        tasks={tasks}
-                        token={token || undefined}
-                        error={groupError}
-                        isLoading={isGroupsLoading}
-                        isAssigningUsers={isUserAssignmentSubmitting}
-                        onOpenCreateGroup={() => {
-                          setGroupModalMode("create");
-                          setSelectedGroup(null);
-                          setIsGroupModalOpen(true);
-                        }}
-                        onOpenCreateUser={() => {
-                          setUserModalMode("create");
-                          setSelectedUser(null);
-                          setIsUserModalOpen(true);
-                        }}
-                        onEditGroup={(group) => {
-                          setGroupModalMode("edit");
-                          setSelectedGroup(group);
-                          setIsGroupModalOpen(true);
-                        }}
-                        onDeleteGroup={handleDeleteGroup}
-                        onAssignUserToGroup={handleAssignUserToGroup}
-                        onRemoveUserFromGroup={handleRemoveUserFromGroup}
-                        onAddTaskToUser={(user, group) => {
-                          setTaskModalMode("create");
-                          setSelectedTask({
-                            id: 0,
-                            title: "",
-                            description: "",
-                            deadline: "",
-                            deadlineValue: "",
-                            priority: "Medium",
-                            priorityScore: 0,
-                            status: "Pending",
-                            difficulty: 3,
-                            duration: 2,
-                            assignedUserName: user.name,
-                            assignedUserId: user.id,
-                            groupId: group.id
-                          });
-                          setIsTaskModalOpen(true);
-                        }}
-                        onViewTask={(task) => {
-                          setViewedTask(task);
-                          setIsDetailModalOpen(true);
-                        }}
-                      />
-                    } />
+                    <Route
+                      index
+                      element={
+                        <TaskList
+                          tasks={tasks}
+                          error={taskError}
+                          isLoading={isTasksLoading}
+                          onOpenCreateTask={() => {
+                            setTaskModalMode("create");
+                            setSelectedTask(null);
+                            setIsTaskModalOpen(true);
+                          }}
+                          onEditTask={(task) => {
+                            setTaskModalMode("edit");
+                            setSelectedTask(task);
+                            setIsTaskModalOpen(true);
+                          }}
+                          onViewTask={(task) => {
+                            setViewedTask(task);
+                            setIsDetailModalOpen(true);
+                          }}
+                        />
+                      }
+                    />
+                    <Route path="dashboard" element={<Dashboard tasks={tasks} error={taskError} isLoading={isTasksLoading} />} />
+                    <Route
+                      path="groups"
+                      element={
+                        <GroupManagement
+                          groups={groups}
+                          users={users}
+                          tasks={tasks}
+                          token={token || undefined}
+                          error={groupError}
+                          isLoading={isGroupsLoading}
+                          isAssigningUsers={isUserAssignmentSubmitting}
+                          onOpenCreateGroup={() => {
+                            setGroupModalMode("create");
+                            setSelectedGroup(null);
+                            setIsGroupModalOpen(true);
+                          }}
+                          onOpenCreateUser={() => {
+                            setUserModalMode("create");
+                            setSelectedUser(null);
+                            setIsUserModalOpen(true);
+                          }}
+                          onEditGroup={(group) => {
+                            setGroupModalMode("edit");
+                            setSelectedGroup(group);
+                            setIsGroupModalOpen(true);
+                          }}
+                          onDeleteGroup={handleDeleteGroup}
+                          onAssignUserToGroup={handleAssignUserToGroup}
+                          onRemoveUserFromGroup={handleRemoveUserFromGroup}
+                          onAddTaskToUser={(user, group) => {
+                            setTaskModalMode("create");
+                            setSelectedTask({
+                              id: 0,
+                              title: "",
+                              description: "",
+                              deadline: "",
+                              deadlineValue: "",
+                              priority: "Medium",
+                              priorityScore: 0,
+                              status: "Pending",
+                              difficulty: 3,
+                              duration: 2,
+                              assignedUserName: user.name,
+                              assignedUserId: user.id,
+                              groupId: group.id,
+                            });
+                            setIsTaskModalOpen(true);
+                          }}
+                          onViewTask={(task) => {
+                            setViewedTask(task);
+                            setIsDetailModalOpen(true);
+                          }}
+                        />
+                      }
+                    />
                   </Routes>
                 </main>
               </div>
@@ -483,9 +482,9 @@ function App() {
           ) : (
             <Navigate to="/login" />
           )
-        } 
+        }
       />
-      
+
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   );
