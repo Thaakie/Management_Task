@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useToast } from "./ToastContext";
+import { ConfirmModal } from "./components/ConfirmModal";
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { TaskFormModal } from "./components/TaskFormModal";
 import { TaskDetailModal } from "./components/TaskDetailModal";
@@ -13,6 +14,7 @@ import { GroupManagement } from "./components/GroupManagement";
 import { createGroup, deleteGroup, fetchGroups, updateGroup } from "./services/groupsApi";
 import { createTask, fetchTasks, updateTask } from "./services/tasksApi";
 import { createUser, fetchUsers, updateUser } from "./services/usersApi";
+import { getMe } from "./services/authApi";
 import { exportTasksPDF, exportDashboardPDF } from "./services/pdfApi";
 import type { Task, CreateTaskPayload, BackendTaskStatus } from "./types/tasks";
 import type { Group, GroupPayload } from "./types/groups";
@@ -61,6 +63,7 @@ function App() {
   const [isUserSubmitting, setIsUserSubmitting] = useState(false);
   const [isUserAssignmentSubmitting, setIsUserAssignmentSubmitting] = useState(false);
   const [taskModalMode, setTaskModalMode] = useState<TaskModalMode>("create");
+  const [isTaskAssignmentHidden, setIsTaskAssignmentHidden] = useState(false);
   const [groupModalMode, setGroupModalMode] = useState<GroupModalMode>("create");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [viewedTask, setViewedTask] = useState<Task | null>(null);
@@ -68,6 +71,8 @@ function App() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [userModalMode, setUserModalMode] = useState<"create" | "edit">("create");
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [confirmConfig, setConfirmConfig] = useState({ title: "", message: "", onConfirm: () => {} });
   const { addToast } = useToast();
 
   // Determine active page from URL
@@ -77,10 +82,26 @@ function App() {
 
   useEffect(() => {
     if (token) {
+      void loadProfile();
       void loadTasks();
       void loadGroups();
     }
   }, [token]);
+
+  async function loadProfile() {
+    try {
+      if (!token) return;
+      const profileResponse = await getMe(token);
+      // Backend returns { success: true, data: user }
+      const userData = (profileResponse as any).data || profileResponse;
+      setUser(userData);
+    } catch (err) {
+      console.error("Failed to load profile:", err);
+      if ((err as Error).message.includes("Token")) {
+        handleLogout();
+      }
+    }
+  }
 
   async function loadTasks() {
     try {
@@ -113,8 +134,15 @@ function App() {
   }
 
   function handleLogout() {
-    localStorage.removeItem("token");
-    window.location.href = "/login";
+    setConfirmConfig({
+      title: "Keluar dari Aplikasi?",
+      message: "Apakah Anda yakin ingin keluar? Anda perlu login kembali untuk mengakses data Anda.",
+      onConfirm: () => {
+        localStorage.removeItem("token");
+        window.location.href = "/login";
+      },
+    });
+    setIsConfirmModalOpen(true);
   }
 
   async function refreshTasks() {
@@ -182,10 +210,17 @@ function App() {
   }
 
   async function handleDeleteGroup(group: Group) {
-    const shouldDelete = window.confirm(`Hapus kelompok "${group.name}"?`);
-    if (!shouldDelete) return;
-    await deleteGroup(group.id, token || undefined);
-    await refreshGroups();
+    setConfirmConfig({
+      title: "Hapus Kelompok?",
+      message: `Apakah Anda yakin ingin menghapus kelompok "${group.name}"? Semua data di dalamnya akan hilang secara permanen.`,
+      onConfirm: async () => {
+        await deleteGroup(group.id, token || undefined);
+        await refreshGroups();
+        addToast("Kelompok berhasil dihapus", "success");
+        setIsConfirmModalOpen(false);
+      },
+    });
+    setIsConfirmModalOpen(true);
   }
 
   async function handleAssignUserToGroup(user: User, group: Group) {
@@ -208,22 +243,45 @@ function App() {
   }
 
   async function handleRemoveUserFromGroup(user: User) {
-    setIsUserAssignmentSubmitting(true);
-    try {
-      await updateUser(
-        user.id,
-        {
-          name: user.name,
-          email: user.email,
-          group_id: null,
-        },
-        token || undefined,
-      );
-      await refreshGroups();
-      setGroupError("");
-    } finally {
-      setIsUserAssignmentSubmitting(false);
-    }
+    setConfirmConfig({
+      title: "Keluarkan Anggota?",
+      message: `Apakah Anda yakin ingin mengeluarkan "${user.name}" dari kelompok?`,
+      onConfirm: async () => {
+        setIsUserAssignmentSubmitting(true);
+        try {
+          await updateUser(
+            user.id,
+            {
+              name: user.name,
+              email: user.email,
+              group_id: null,
+            },
+            token || undefined,
+          );
+          await refreshGroups();
+          addToast("Anggota berhasil dikeluarkan", "success");
+          setIsConfirmModalOpen(false);
+        } finally {
+          setIsUserAssignmentSubmitting(false);
+        }
+      },
+    });
+    setIsConfirmModalOpen(true);
+  }
+
+  async function handleDeleteTask(task: Task) {
+    setConfirmConfig({
+      title: "Hapus Tugas?",
+      message: `Apakah Anda yakin ingin menghapus tugas "${task.title}"?`,
+      onConfirm: async () => {
+        await deleteTask(task.id, token || undefined);
+        await refreshTasks();
+        addToast("Tugas berhasil dihapus", "success");
+        setIsConfirmModalOpen(false);
+        setIsDetailModalOpen(false);
+      },
+    });
+    setIsConfirmModalOpen(true);
   }
 
   async function handleExportPDF() {
@@ -250,109 +308,131 @@ function App() {
         path="/*"
         element={
           token ? (
-            <div className="min-h-screen bg-background text-text">
-              <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-6 sm:px-6 lg:px-8">
-                <header className="overflow-hidden rounded-large border border-accent/20 bg-white shadow-medium">
-                  <div className="grid gap-8 px-6 py-8 sm:px-8 lg:grid-cols-[1.35fr_0.85fr] lg:px-10">
-                    <div className="space-y-5">
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">{copy.eyebrow}</span>
-                        <button onClick={handleLogout} className="bg-red-50 text-red p-2 rounded-full text-xs font-medium text-text-light hover:text-primary transition-colors">
-                          Keluar
+            <div className="min-h-screen bg-background text-text flex">
+              {/* Modern Sidebar */}
+              <aside className="w-64 border-r border-accent/10 bg-white flex flex-col h-screen sticky top-0">
+                <div className="p-6">
+                  <div className="flex items-center gap-3 mb-10">
+                    <div className="h-10 w-10 bg-primary rounded-xl flex items-center justify-center shadow-soft">
+                      <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                      </svg>
+                    </div>
+                    <span className="font-display font-black text-xl tracking-tight">Blackiee<span className="text-primary"></span></span>
+                  </div>
+
+                  <nav className="space-y-1">
+                    {(["tasks", "dashboard", "groups"] as Page[]).map((page) => {
+                      const isActive = activePage === page;
+                      const path = page === "tasks" ? "/" : `/${page}`;
+                      const icons = {
+                        tasks: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>,
+                        dashboard: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 8v8m-4-5v5m-4-2v2" /></svg>,
+                        groups: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                      };
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => navigate(path)}
+                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold transition-all ${isActive ? "bg-primary/5 text-primary" : "text-text-light hover:bg-background hover:text-text"}`}
+                        >
+                          {icons[page]}
+                          {page === "tasks" ? "Daftar Tugas" : page === "dashboard" ? "Dashboard" : "Kelompok"}
                         </button>
-                      </div>
+                      );
+                    })}
+                  </nav>
+                </div>
 
-                      <div className="space-y-3">
-                        <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight text-text sm:text-4xl lg:text-5xl font-display">{copy.title}</h1>
-                        <p className="max-w-2xl text-sm leading-7 text-text-light sm:text-base">{copy.description}</p>
-                      </div>
+                <div className="mt-auto p-6 border-t border-accent/10">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="h-10 w-10 rounded-full bg-secondary/10 flex items-center justify-center text-secondary font-bold">
+                      {user?.name?.[0]?.toUpperCase()}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm font-bold text-text truncate">{user?.name}</span>
+                      <span className="text-[10px] text-primary font-bold uppercase tracking-wider">{user?.role}</span>
+                    </div>
+                  </div>
+                  <button onClick={handleLogout} className="w-full btn-ghost text-red-500 bg-red-50 hover:bg-red-500 hover:text-white py-2 text-xs font-bold transition-all duration-300">
+                    Keluar
+                  </button>
+                </div>
+              </aside>
 
-                      <div className="flex flex-wrap items-center gap-3">
-                        <div className="flex bg-accent/20 p-1 rounded-full">
-                          {(["tasks", "dashboard", "groups"] as Page[]).map((page) => {
-                            const isActive = activePage === page;
-                            const path = page === "tasks" ? "/" : `/${page}`;
-                            return (
-                              <button
-                                key={page}
-                                type="button"
-                                onClick={() => navigate(path)}
-                                className={`rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 ${isActive ? "bg-primary text-white shadow-soft" : "text-text-light hover:text-primary hover:bg-white/50"}`}
-                              >
-                                {page === "tasks" ? "Tugas" : page === "dashboard" ? "Dashboard" : "Kelompok"}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {(activePage === "tasks" || activePage === "dashboard") && (
-                          <button onClick={handleExportPDF} className="btn-outline py-2 px-4 text-xs flex items-center gap-2">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            Ekspor PDF
-                          </button>
-                        )}
-                      </div>
+              {/* Main Content Area */}
+              <main className="flex-1 overflow-y-auto h-screen bg-background-light">
+                <div className="mx-auto max-w-6xl p-8 lg:p-12">
+                  <header className="mb-12">
+                    <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary mb-4">
+                      {copy.eyebrow}
+                    </span>
+                    <h1 className="text-4xl font-extrabold tracking-tight text-text sm:text-5xl font-display mb-4">
+                      {copy.title}
+                    </h1>
+                    <div className="flex flex-wrap items-center justify-between gap-6">
+                      <p className="max-w-2xl text-base text-text-light leading-relaxed">
+                        {copy.description}
+                      </p>
+                      {(activePage === "tasks" || activePage === "dashboard") && (
+                        <button onClick={handleExportPDF} className="btn-outline py-2.5 px-5 text-xs flex items-center gap-2 bg-white shadow-sm hover:shadow-medium transition-all">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                          </svg>
+                          Ekspor Laporan PDF
+                        </button>
+                      )}
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+                    <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                       {activePage === "groups" ? (
                         <>
-                          <div className="stat-card">
+                          <div className="stat-card bg-white border border-accent/10">
                             <p className="stat-label">Total kelompok</p>
                             <p className="stat-value">{groups.length}</p>
-                            <p className="text-[10px] text-text-light">Tim proyek dan kelompok belajar</p>
+                            <p className="text-[10px] text-text-light">Tim proyek aktif</p>
                           </div>
-
-                          <div className="stat-card border-l-4 border-l-secondary">
+                          <div className="stat-card bg-white border border-accent/10 border-l-4 border-l-secondary">
                             <p className="stat-label">Terdokumentasi</p>
                             <p className="stat-value">{groups.filter((group) => group.description?.trim()).length}</p>
-                            <p className="text-[10px] text-text-light">Kelompok dengan deskripsi</p>
                           </div>
-
-                          <div className="stat-card border-l-4 border-l-accent">
+                          <div className="stat-card bg-white border border-accent/10 border-l-4 border-l-accent">
                             <p className="stat-label">Perlu detail</p>
                             <p className="stat-value">{groups.filter((group) => !group.description?.trim()).length}</p>
-                            <p className="text-[10px] text-text-light">Kelompok tanpa deskripsi</p>
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="stat-card">
-                            <p className="stat-label">Total tugas</p>
-                            <p className="stat-value">{tasks.length}</p>
-                            <p className="text-[10px] text-text-light">Tugas, kuis, dan presentasi</p>
+                          <div className="stat-card bg-white border border-accent/10 shadow-sm">
+                            <p className="stat-label">Total tugas Anda</p>
+                            <p className="stat-value">{tasks.filter(t => t.assignedUserId === users.find(u => u.authUserId === user?.id)?.id).length}</p>
                           </div>
-
-                          <div className="stat-card border-l-4 border-l-secondary">
-                            <p className="stat-label">Selesai</p>
-                            <p className="stat-value">{tasks.filter((task) => task.status === "Completed").length}</p>
-                            <p className="text-[10px] text-text-light">Momentum yang bagus minggu ini</p>
+                          <div className="stat-card bg-white border border-accent/10 border-l-4 border-l-secondary shadow-sm">
+                            <p className="stat-label">Selesai (Anda)</p>
+                            <p className="stat-value">{tasks.filter(t => t.assignedUserId === users.find(u => u.authUserId === user?.id)?.id && t.status === "Completed").length}</p>
                           </div>
-
-                          <div className="stat-card border-l-4 border-l-red-400">
+                          <div className="stat-card bg-white border border-accent/10 border-l-4 border-l-red-400 shadow-sm">
                             <p className="stat-label">Prioritas Tinggi</p>
-                            <p className="stat-value">{tasks.filter((task) => task.priority === "High").length}</p>
-                            <p className="text-[10px] text-text-light">Perlu perhatian segera</p>
+                            <p className="stat-value">{tasks.filter(t => t.assignedUserId === users.find(u => u.authUserId === user?.id)?.id && t.priority === "High").length}</p>
                           </div>
                         </>
                       )}
                     </div>
-                  </div>
-                </header>
+                  </header>
 
-                <main className="mt-8 flex-1">
+                <div className="mt-8">
                   <Routes>
                     <Route
                       index
                       element={
                         <TaskList
                           tasks={tasks}
+                          currentMemberId={users.find(u => u.authUserId === user?.id)?.id}
                           error={taskError}
                           isLoading={isTasksLoading}
                           onOpenCreateTask={() => {
                             setTaskModalMode("create");
+                            setIsTaskAssignmentHidden(true);
                             setSelectedTask(null);
                             setIsTaskModalOpen(true);
                           }}
@@ -375,6 +455,7 @@ function App() {
                         <GroupManagement
                           groups={groups}
                           users={users}
+                          currentUser={user}
                           tasks={tasks}
                           token={token || undefined}
                           error={groupError}
@@ -400,6 +481,7 @@ function App() {
                           onRemoveUserFromGroup={handleRemoveUserFromGroup}
                           onAddTaskToUser={(user, group) => {
                             setTaskModalMode("create");
+                            setIsTaskAssignmentHidden(false);
                             setSelectedTask({
                               id: 0,
                               title: "",
@@ -425,7 +507,7 @@ function App() {
                       }
                     />
                   </Routes>
-                </main>
+                </div>
               </div>
 
               <TaskFormModal
@@ -439,6 +521,8 @@ function App() {
                   setSelectedTask(null);
                 }}
                 onSubmit={handleSubmitTask}
+                currentMemberId={users.find(u => u.authUserId === user?.id)?.id}
+                hideAssignment={isTaskAssignmentHidden}
               />
 
               <TaskDetailModal
@@ -449,10 +533,21 @@ function App() {
                   setViewedTask(null);
                 }}
                 onEdit={(task) => {
-                  setTaskModalMode("edit");
-                  setSelectedTask(task);
-                  setIsTaskModalOpen(true);
+                  setIsDetailModalOpen(false);
+                  handleEditTask(task);
                 }}
+                onDelete={handleDeleteTask}
+              />
+
+              <ConfirmModal
+                isOpen={isConfirmModalOpen}
+                title={confirmConfig.title}
+                message={confirmConfig.message}
+                confirmLabel="Hapus Sekarang"
+                cancelLabel="Batal"
+                isDanger={true}
+                onConfirm={confirmConfig.onConfirm}
+                onCancel={() => setIsConfirmModalOpen(false)}
               />
 
               <GroupFormModal
@@ -478,16 +573,17 @@ function App() {
                 }}
                 onSubmit={handleSubmitUser}
               />
-            </div>
-          ) : (
-            <Navigate to="/login" />
-          )
-        }
-      />
+            </main>
+          </div>
+        ) : (
+          <Navigate to="/login" />
+        )
+      }
+    />
 
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
-  );
+    <Route path="*" element={<Navigate to="/" />} />
+  </Routes>
+);
 }
 
 export default App;

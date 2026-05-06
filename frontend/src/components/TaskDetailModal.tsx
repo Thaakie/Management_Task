@@ -5,9 +5,10 @@ type TaskDetailModalProps = {
   task: Task | null;
   onClose: () => void;
   onEdit: (task: Task) => void;
+  onDelete: (task: Task) => void;
 };
 
-export function TaskDetailModal({ isOpen, task, onClose, onEdit }: TaskDetailModalProps) {
+export function TaskDetailModal({ isOpen, task, onClose, onEdit, onDelete }: TaskDetailModalProps) {
   if (!isOpen || !task) return null;
 
   return (
@@ -104,6 +105,17 @@ export function TaskDetailModal({ isOpen, task, onClose, onEdit }: TaskDetailMod
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-5M16.242 16.242L19.071 13.428a1.414 1.414 0 00-2 2L13.428 19.071m2.814-2.814L19.071 13.428" />
               </svg>
               Edit Tugas
+            </button>
+            <button 
+              onClick={() => {
+                onDelete(task);
+              }}
+              className="btn-ghost border border-red-200 text-red-600 hover:bg-red-50 px-4"
+              title="Hapus Tugas"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
             </button>
             <button onClick={onClose} className="btn-ghost border border-accent px-6">Tutup</button>
           </div>

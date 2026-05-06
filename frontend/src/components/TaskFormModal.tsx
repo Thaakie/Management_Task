@@ -10,6 +10,8 @@ type TaskFormModalProps = {
   users: User[];
   onClose: () => void;
   onSubmit: (payload: CreateTaskPayload) => Promise<void>;
+  currentMemberId?: number;
+  hideAssignment?: boolean;
 };
 
 const initialFormState: CreateTaskPayload = {
@@ -34,27 +36,31 @@ function mapTaskStatusToBackend(status: Task["status"]): BackendTaskStatus {
   return "pending";
 }
 
-export function TaskFormModal({ isOpen, isSubmitting, mode, initialTask, users, onClose, onSubmit }: TaskFormModalProps) {
+export function TaskFormModal({ isOpen, isSubmitting, mode, initialTask, users, onClose, onSubmit, currentMemberId, hideAssignment }: TaskFormModalProps) {
   const [formData, setFormData] = useState<CreateTaskPayload>(initialFormState);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
-    if (mode === "edit" && initialTask) {
+    if (initialTask) {
       setFormData({
-        title: initialTask.title,
+        title: initialTask.title || "",
         description: initialTask.description ?? "",
-        deadline: toLocalDateTimeValue(initialTask.deadlineValue),
-        difficulty: initialTask.difficulty,
-        duration: initialTask.duration,
-        status: mapTaskStatusToBackend(initialTask.status),
-        assigned_user_id: initialTask.assignedUserId ?? null,
+        deadline: initialTask.deadlineValue ? toLocalDateTimeValue(initialTask.deadlineValue) : "",
+        difficulty: initialTask.difficulty || 3,
+        duration: initialTask.duration || 2,
+        status: initialTask.status ? mapTaskStatusToBackend(initialTask.status) : "pending",
+        assigned_user_id: initialTask.assignedUserId ?? currentMemberId ?? null,
         group_id: initialTask.groupId ?? null,
       });
     } else {
-      setFormData(initialFormState);
+      setFormData({
+        ...initialFormState,
+        assigned_user_id: currentMemberId ?? null,
+        group_id: null
+      });
     }
-  }, [initialTask, isOpen, mode]);
+  }, [initialTask, isOpen, mode, currentMemberId]);
 
   if (!isOpen) return null;
 
@@ -157,21 +163,23 @@ export function TaskFormModal({ isOpen, isSubmitting, mode, initialTask, users, 
               </div>
             </div>
 
-            <div>
-              <label className="input-label">Tugaskan Ke (Anggota)</label>
-              <select
-                value={formData.assigned_user_id ?? ""}
-                onChange={(e) => setFormData({ ...formData, assigned_user_id: e.target.value ? Number(e.target.value) : null })}
-                className="input"
-              >
-                <option value="">-- Tanpa Penugasan --</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.email})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!(hideAssignment || (mode === "create" && initialTask?.assignedUserId)) && (
+              <div>
+                <label className="input-label">Tugaskan Ke (Anggota)</label>
+                <select
+                  value={formData.assigned_user_id ?? ""}
+                  onChange={(e) => setFormData({ ...formData, assigned_user_id: e.target.value ? Number(e.target.value) : null })}
+                  className="input"
+                >
+                  <option value="">-- Tanpa Penugasan --</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {error && <div className="p-3 rounded-xl bg-red-50 text-xs text-red-600 border border-red-100">{error}</div>}

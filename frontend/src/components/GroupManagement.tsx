@@ -13,6 +13,7 @@ type GroupManagementProps = {
   error: string;
   isLoading: boolean;
   isAssigningUsers: boolean;
+  currentUser?: any;
   onOpenCreateGroup: () => void;
   onOpenCreateUser: () => void;
   onEditGroup: (group: Group) => void;
@@ -23,7 +24,7 @@ type GroupManagementProps = {
   onViewTask: (task: Task) => void;
 };
 
-export function GroupManagement({ groups, users, tasks, token, error, isLoading, isAssigningUsers, onOpenCreateGroup, onOpenCreateUser, onEditGroup, onDeleteGroup, onAssignUserToGroup, onRemoveUserFromGroup, onAddTaskToUser, onViewTask }: GroupManagementProps) {
+export function GroupManagement({ groups, users, tasks, token, error, isLoading, isAssigningUsers, currentUser, onOpenCreateGroup, onOpenCreateUser, onEditGroup, onDeleteGroup, onAssignUserToGroup, onRemoveUserFromGroup, onAddTaskToUser, onViewTask }: GroupManagementProps) {
   const { addToast } = useToast();
   const [selectedUsersByGroup, setSelectedUsersByGroup] = useState<Record<number, string>>({});
 
@@ -132,7 +133,9 @@ export function GroupManagement({ groups, users, tasks, token, error, isLoading,
                                         {member.name.charAt(0)}
                                       </div>
                                       <div>
-                                        <p className="text-sm font-semibold text-text">{member.name}</p>
+                                        <p className="text-sm font-semibold text-text">
+                                          {member.name} {member.authUserId === currentUser?.id && <span className="text-primary text-[10px] ml-1 font-bold">(Me)</span>}
+                                        </p>
                                         <p className="text-[10px] text-text-light">{member.email}</p>
                                       </div>
                                     </div>

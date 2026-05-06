@@ -19,6 +19,7 @@ function normalizeUser(user: BackendUser): User {
     email: user.email,
     groupId: user.group_id,
     groupName: user.group_name,
+    authUserId: (user as any).auth_user_id,
   };
 }
 

@@ -10,31 +10,28 @@ function validateGroupInput(body) {
 
 // Get groups for current user (data isolation)
 async function getAllGroups(req, res) {
-  // For backward compatibility: if no auth, return all groups
-  if (!req.user) {
-    const result = await pool.query("SELECT * FROM groups ORDER BY id ASC");
-    return res.json(result.rows);
-  }
-
   // Data isolation: user can only see groups they own or are members of
   const result = await pool.query(
     `SELECT DISTINCT g.* 
      FROM groups g
      LEFT JOIN users u ON u.group_id = g.id
-     WHERE g.owner_id = $1 
-        OR u.auth_user_id = $1
+     WHERE (g.owner_id = $1 OR $2 = 'admin')
+        OR (u.auth_user_id = $1)
      ORDER BY g.id ASC`,
-    [req.user.id],
+    [req.user.id, req.user.role],
   );
 
   res.json(result.rows);
 }
 
 async function getGroupById(req, res) {
-  const result = await pool.query("SELECT * FROM groups WHERE id = $1", [req.params.id]);
+  const result = await pool.query(
+    "SELECT * FROM groups WHERE id = $1 AND (owner_id = $2 OR $3 = 'admin')",
+    [req.params.id, req.user.id, req.user.role]
+  );
 
   if (result.rowCount === 0) {
-    return res.status(404).json({ message: "Group not found" });
+    return res.status(404).json({ message: "Group not found or access denied" });
   }
 
   return res.json(result.rows[0]);
@@ -71,9 +68,9 @@ async function updateGroup(req, res) {
       name = $1,
       description = $2,
       updated_at = CURRENT_TIMESTAMP
-    WHERE id = $3
+    WHERE id = $3 AND (owner_id = $4 OR $5 = 'admin')
     RETURNING *`,
-    [name, description, req.params.id],
+    [name, description, req.params.id, req.user.id, req.user.role],
   );
 
   if (result.rowCount === 0) {
@@ -87,7 +84,10 @@ async function updateGroup(req, res) {
 }
 
 async function deleteGroup(req, res) {
-  const result = await pool.query("DELETE FROM groups WHERE id = $1 RETURNING id", [req.params.id]);
+  const result = await pool.query(
+    "DELETE FROM groups WHERE id = $1 AND (owner_id = $2 OR $3 = 'admin') RETURNING id",
+    [req.params.id, req.user.id, req.user.role]
+  );
 
   if (result.rowCount === 0) {
     return res.status(404).json({ message: "Group not found" });

@@ -12,20 +12,6 @@ function validateUserInput(body) {
 
 // Get users for current user (data isolation)
 async function getAllUsers(req, res) {
-  // For backward compatibility: if no auth, return all users
-  if (!req.user) {
-    const result = await pool.query(
-      `SELECT
-        u.*,
-        g.name AS group_name
-      FROM users u
-      LEFT JOIN groups g ON g.id = u.group_id
-      ORDER BY u.id ASC`,
-    );
-
-    return res.json(result.rows);
-  }
-
   // Data isolation: user can only see users in their groups or created by them
   const result = await pool.query(
     `SELECT DISTINCT
@@ -33,11 +19,11 @@ async function getAllUsers(req, res) {
       g.name AS group_name
     FROM users u
     LEFT JOIN groups g ON g.id = u.group_id
-    WHERE u.created_by = $1 
-       OR u.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1)
-       OR u.auth_user_id = $1
+    WHERE (u.created_by = $1 OR $2 = 'admin')
+       OR (u.auth_user_id = $1)
+       OR (u.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1))
     ORDER BY u.id ASC`,
-    [req.user.id],
+    [req.user.id, req.user.role],
   );
 
   res.json(result.rows);
@@ -50,12 +36,12 @@ async function getUserById(req, res) {
       g.name AS group_name
     FROM users u
     LEFT JOIN groups g ON g.id = u.group_id
-    WHERE u.id = $1`,
-    [req.params.id],
+    WHERE u.id = $1 AND (u.created_by = $2 OR $3 = 'admin' OR u.auth_user_id = $2)`,
+    [req.params.id, req.user.id, req.user.role],
   );
 
   if (result.rowCount === 0) {
-    return res.status(404).json({ message: "User not found" });
+    return res.status(404).json({ message: "User not found or access denied" });
   }
 
   return res.json(result.rows[0]);
@@ -93,9 +79,9 @@ async function updateUser(req, res) {
       email = $2,
       group_id = $3,
       updated_at = CURRENT_TIMESTAMP
-    WHERE id = $4
+    WHERE id = $4 AND (created_by = $5 OR $6 = 'admin' OR auth_user_id = $5)
     RETURNING *`,
-    [name, email, group_id, req.params.id],
+    [name, email, group_id, req.params.id, req.user.id, req.user.role],
   );
 
   if (result.rowCount === 0) {
@@ -109,7 +95,10 @@ async function updateUser(req, res) {
 }
 
 async function deleteUser(req, res) {
-  const result = await pool.query("DELETE FROM users WHERE id = $1 RETURNING id", [req.params.id]);
+  const result = await pool.query(
+    "DELETE FROM users WHERE id = $1 AND (created_by = $2 OR $3 = 'admin') RETURNING id",
+    [req.params.id, req.user.id, req.user.role]
+  );
 
   if (result.rowCount === 0) {
     return res.status(404).json({ message: "User not found" });

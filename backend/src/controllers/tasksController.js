@@ -50,32 +50,18 @@ function sortTasksByPriority(tasks) {
 
 // Get tasks for current user (data isolation)
 async function getAllTasks(req, res) {
-  // For backward compatibility: if no auth, return all tasks
-  if (!req.user) {
-    const result = await pool.query(
-      `SELECT
-        t.*,
-        u.name AS assigned_user_name
-      FROM tasks t
-      LEFT JOIN users u ON u.id = t.assigned_user_id
-      ORDER BY t.deadline ASC`,
-    );
-
-    const tasks = sortTasksByPriority(result.rows.map(attachPriority));
-    return res.json(tasks);
-  }
-
   // Data isolation: user can only see their own tasks or tasks in their groups
   const result = await pool.query(
     `SELECT DISTINCT
       t.*,
-      u.name AS assigned_user_name
+      u.name AS assigned_user_name,
+      g.name AS group_name
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
-    LEFT JOIN users current_user ON current_user.auth_user_id = $1
-    WHERE t.created_by = $1 
-       OR u.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1)
-       OR t.assigned_user_id IN (SELECT id FROM users WHERE auth_user_id = $1)
+    LEFT JOIN groups g ON g.id = t.group_id
+    WHERE (t.created_by = $1)
+       OR (t.assigned_user_id IN (SELECT id FROM users WHERE auth_user_id = $1))
+       OR (t.group_id IN (SELECT group_id FROM users WHERE auth_user_id = $1))
     ORDER BY t.deadline ASC`,
     [req.user.id],
   );
@@ -91,12 +77,12 @@ async function getTaskById(req, res) {
       u.name AS assigned_user_name
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assigned_user_id
-    WHERE t.id = $1`,
-    [req.params.id],
+    WHERE t.id = $1 AND (t.created_by = $2 OR $3 = 'admin')`,
+    [req.params.id, req.user.id, req.user.role],
   );
 
   if (result.rowCount === 0) {
-    return res.status(404).json({ message: "Task not found" });
+    return res.status(404).json({ message: "Task not found or access denied" });
   }
 
   return res.json(attachPriority(result.rows[0]));
@@ -141,9 +127,9 @@ async function updateTask(req, res) {
       assigned_user_id = $7,
       group_id = $8,
       updated_at = CURRENT_TIMESTAMP
-    WHERE id = $9
+    WHERE id = $9 AND (created_by = $10 OR $11 = 'admin')
     RETURNING *`,
-    [title, description, deadline, difficulty, duration, status, assigned_user_id, group_id, req.params.id],
+    [title, description, deadline, difficulty, duration, status, assigned_user_id, group_id, req.params.id, req.user.id, req.user.role],
   );
 
   if (result.rowCount === 0) {
@@ -157,7 +143,10 @@ async function updateTask(req, res) {
 }
 
 async function deleteTask(req, res) {
-  const result = await pool.query("DELETE FROM tasks WHERE id = $1 RETURNING id", [req.params.id]);
+  const result = await pool.query(
+    "DELETE FROM tasks WHERE id = $1 AND (created_by = $2 OR $3 = 'admin') RETURNING id",
+    [req.params.id, req.user.id, req.user.role]
+  );
 
   if (result.rowCount === 0) {
     return res.status(404).json({ message: "Task not found" });

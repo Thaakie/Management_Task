@@ -65,6 +65,8 @@ function normalizeTask(task: BackendTask): Task {
     duration: Number(task.duration),
     assignedUserName: task.assigned_user_name,
     assignedUserId: task.assigned_user_id,
+    groupId: (task as any).group_id,
+    groupName: (task as any).group_name,
   };
 }
 

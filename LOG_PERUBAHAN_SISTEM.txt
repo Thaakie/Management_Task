@@ -2,7 +2,7 @@
 LOG PERUBAHAN SISTEM - MANAJEMEN TUGAS AKADEMIK (THA'AKIE)
 ================================================================================
 Tanggal: 06 Mei 2026
-Waktu  : 14:18 WIB
+Waktu  : 19:05 WIB
 
 --------------------------------------------------------------------------------
 1. ARSITEKTUR & NAVIGASI (ROUTING)
@@ -10,42 +10,45 @@ Waktu  : 14:18 WIB
 - Implementasi 'react-router-dom' untuk manajemen halaman berbasis URL.
 - Struktur rute: '/' (Tugas), '/dashboard', '/groups', '/login', '/register'.
 - Dukungan Deep Linking: Pengguna dapat me-refresh halaman tanpa kehilangan posisi.
-- Perbaikan Bug Wildcard (/*): Memastikan sub-rute terdeteksi dengan benar.
 
 --------------------------------------------------------------------------------
-2. OTENTIKASI & KEAMANAN
+2. SISTEM OTENTIKASI & RBAC (UPGRADE KEAMANAN)
 --------------------------------------------------------------------------------
-- Pemisahan komponen AuthForm menjadi 'LoginForm.tsx' dan 'RegisterForm.tsx'.
-- Implementasi JWT (JSON Web Token) untuk otentikasi API yang lebih aman.
-- Session Management: Menggunakan window.location.href untuk re-inisialisasi state yang stabil pasca login.
+- Role-Based Access Control (RBAC):
+  * Implementasi Role 'Admin' (Akses Penuh) dan 'User' (Akses Terbatas).
+  * Middleware Otorisasi: Mengecek hak akses di setiap request API (403 Forbidden).
+  * Frontend Protection: Tombol manajemen krusial (Hapus/Edit) tersembunyi bagi User biasa.
+- JWT Enhancement:
+  * Token sekarang membawa klaim 'role' untuk verifikasi instan.
+  * Perbaikan sinkronisasi registrasi: User baru otomatis terhubung ke profil personal.
 
 --------------------------------------------------------------------------------
-3. MANAJEMEN KELOMPOK (UPGRADE BESAR)
+3. ISOLASI DATA KETAT (MULTI-TENANT READY)
 --------------------------------------------------------------------------------
-- Database: Penambahan kolom 'group_id' pada tabel 'tasks' untuk relasi kelompok.
-- Perubahan Skema: Update otomatis melalui 'initDb.js'.
-- Fitur "Tugas Per Orang":
-  * Setiap anggota di tab Kelompok memiliki daftar tugas personal.
-  * Tombol '+ TUGAS' langsung di samping nama anggota (Pre-filled ID & Group).
-  * Visualisasi status tugas (Warna: Hijau=Selesai, Biru=Proses).
+- Secara teknis, setiap user memiliki "ruangan" virtual masing-masing:
+  * SQL Scoping: Setiap query database (SELECT, UPDATE, DELETE) dikunci dengan klaim 
+    `WHERE created_by = user_id`.
+  * Pencegahan Kebocoran: Menghapus fallback "Akses Publik" di controller. Data lama 
+    tanpa pemilik (NULL) otomatis tidak akan pernah muncul bagi user baru.
+  * VPS Ready: Arsitektur siap dideploy ke server publik dengan keamanan antar-pengguna.
 
 --------------------------------------------------------------------------------
-4. ANTARMUKA PENGGUNA (UI/UX)
+4. PREMIUM ALERT SYSTEM (TOAST NOTIFICATIONS)
 --------------------------------------------------------------------------------
-- Task Detail Modal (Popup Detail):
-  * Fitur "Liat Detail" saat mengklik kartu tugas.
-  * Menampilkan deskripsi lengkap, deadline, pic, dan level kesulitan.
-- Global Branding: Integrasi Font 'Cause' secara menyeluruh via Tailwind & index.css.
-- Micro-animations: Hover effects pada kartu tugas dan kelompok untuk kesan premium.
+- Penggantian Alert Browser (Pop-up standar) dengan Sistem Toast Kustom:
+  * Glassmorphism Design: Tampilan transparan yang modern dan estetik.
+  * Animasi Interaktif: Efek masuk/keluar yang halus (Slide-in & Fade-out).
+  * Progress Bar: Indikator durasi sisa waktu notifikasi yang bergerak secara real-time.
+  * Global Provider: Dapat dipicu dari komponen mana saja menggunakan hook 'useToast()'.
 
 --------------------------------------------------------------------------------
-5. PERBAIKAN BUG & OPTIMASI
+5. PERBAIKAN BUG TEKNIS
 --------------------------------------------------------------------------------
-- Fix: Navigasi macet saat pindah tab (Solved via Routes Wildcard).
-- Fix: Data tugas tidak muncul di tab kelompok (Solved via API mapping & normalization).
-- Optimasi: Penambahan stat-cards khusus untuk tab Kelompok.
+- Fix: Error "Token Tidak Valid" akibat ketidaksinkronan parsing data JSON di frontend.
+- Fix: Perbaikan navigasi 'Register' yang sebelumnya tumpang tindih dengan rute 'Login'.
+- Fix: Penutupan celah keamanan di mana endpoint API masih bisa diakses tanpa token.
 
 ================================================================================
-Dicatat oleh: GGWEH
-Status: Stabil & Siap Digunakan
+Dicatat oleh: GGWEH (Antigravity AI)
+Status: VPS Ready & Secure (Hardened)
 ================================================================================

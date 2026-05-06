@@ -7,6 +7,7 @@ const taskRoutes = require("./routes/taskRoutes");
 const userRoutes = require("./routes/userRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const pdfRoutes = require("./routes/pdfRoutes");
+const authMiddleware = require("./middlewares/authMiddleware");
 const errorHandler = require("./middlewares/errorHandler");
 
 const app = express();
@@ -22,12 +23,12 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 
 // PDF export routes
-app.use("/api/export/pdf", pdfRoutes);
+app.use("/api/export/pdf", authMiddleware, pdfRoutes);
 
 // Protected routes
-app.use("/api/tasks", taskRoutes);
-app.use("/api/users", userRoutes);
-app.use("/api/groups", groupRoutes);
+app.use("/api/tasks", authMiddleware, taskRoutes);
+app.use("/api/users", authMiddleware, userRoutes);
+app.use("/api/groups", authMiddleware, groupRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

@@ -53,8 +53,8 @@ const register = asyncHandler(async (req, res) => {
   // Create user in auth_users table
   const newUser = await pool.query("INSERT INTO auth_users (name, email, password, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role, created_at", [name, email.toLowerCase(), hashedPassword, "user"]);
 
-  // Also create user in users table (for backward compatibility)
-  await pool.query("INSERT INTO users (name, email, created_by) VALUES ($1, $2, $3)", [name, email.toLowerCase(), newUser.rows[0].id]);
+  // Also create user in users table (linking them correctly for data isolation)
+  await pool.query("INSERT INTO users (name, email, created_by, auth_user_id) VALUES ($1, $2, $3, $4)", [name, email.toLowerCase(), newUser.rows[0].id, newUser.rows[0].id]);
 
   // Generate token
   const token = generateToken(newUser.rows[0].id, newUser.rows[0].email, newUser.rows[0].role);

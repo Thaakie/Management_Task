@@ -21,7 +21,8 @@ export async function login(credentials: any): Promise<AuthResponse> {
     throw new Error(error.message || "Login failed");
   }
 
-  return response.json();
+  const result = await response.json();
+  return result.data || result;
 }
 
 export async function register(userData: any): Promise<AuthResponse> {
@@ -38,7 +39,8 @@ export async function register(userData: any): Promise<AuthResponse> {
     throw new Error(error.message || "Registration failed");
   }
 
-  return response.json();
+  const result = await response.json();
+  return result.data || result;
 }
 
 export async function getMe(token: string): Promise<User & { email: string }> {
@@ -48,9 +50,6 @@ export async function getMe(token: string): Promise<User & { email: string }> {
     },
   });
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch user profile");
-  }
-
-  return response.json();
+  const result = await response.json();
+  return result.data || result;
 }
